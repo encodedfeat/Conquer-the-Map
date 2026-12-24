@@ -105,6 +105,50 @@ export default function ConquerApp({
     }
   }, []);
 
+  // Auto-transition from Pre-Launch Countdown straight into Day 1 Live Battles at 00:00 UTC
+  useEffect(() => {
+    if (matchesData.active.length > 0 || matchesData.upcoming.length === 0) {
+      return;
+    }
+
+    const checkLaunch = async () => {
+      try {
+        const res = await fetch("/api/matches", { cache: "no-store" });
+        if (!res.ok) return;
+        const fresh = (await res.json()) as MatchesResponse;
+        if (fresh.active.length > 0) {
+          setMatchesData(fresh);
+          setSelectedMatchId(fresh.active[0]?.id ?? "");
+        }
+      } catch {
+        // ignore transient network hiccups
+      }
+    };
+
+    const msUntilLaunch = Math.max(
+      0,
+      new Date(matchesData.stats.next_rollover_utc).getTime() - Date.now()
+    );
+    const launchTimer = setTimeout(() => {
+      void checkLaunch();
+    }, msUntilLaunch + 1500);
+
+    const pollTimer = setInterval(() => {
+      if (Date.now() >= new Date(matchesData.stats.next_rollover_utc).getTime()) {
+        void checkLaunch();
+      }
+    }, 10_000);
+
+    return () => {
+      clearTimeout(launchTimer);
+      clearInterval(pollTimer);
+    };
+  }, [
+    matchesData.active.length,
+    matchesData.upcoming.length,
+    matchesData.stats.next_rollover_utc,
+  ]);
+
   // Poll lightweight live vote totals immediately on mount, on tab refocus, and every 6s
   useEffect(() => {
     void refreshLiveScores();

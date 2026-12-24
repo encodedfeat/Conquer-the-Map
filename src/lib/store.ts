@@ -275,6 +275,34 @@ async function querySupabaseOnce() {
     winner: row.winner ?? null,
   }));
 
+  // Exact 00:00:00 UTC Pre-Launch Auto-Unlock:
+  // If no matches are active yet and Day 1's scheduled_date <= todayUtc,
+  // activate Day 1 immediately so launch never waits for Vercel Hobby's cron window.
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const hasAnyActive = matches.some((m) => m.status === "active");
+  if (!hasAnyActive) {
+    const dueUpcoming = matches
+      .filter((m) => m.status === "upcoming" && m.scheduled_date <= todayUtc)
+      .sort((a, b) => a.day_number - b.day_number);
+
+    if (dueUpcoming.length > 0) {
+      const launchDay = dueUpcoming[0].day_number;
+      const toActivate = dueUpcoming.filter((m) => m.day_number === launchDay);
+      const ids = toActivate.map((m) => m.id);
+      const { error: actErr } = await supabase
+        .from("matches")
+        .update({ status: "active", scheduled_date: todayUtc })
+        .in("id", ids);
+
+      if (!actErr) {
+        for (const m of toActivate) {
+          m.status = "active";
+          m.scheduled_date = todayUtc;
+        }
+      }
+    }
+  }
+
   const dailyHistory: DailyHistory[] = (historyRes.data ?? []).map((row) => ({
     day_number: Number(row.day_number),
     conquered_map_state: row.conquered_map_state ?? {},
