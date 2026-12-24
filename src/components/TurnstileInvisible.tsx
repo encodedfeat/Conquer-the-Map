@@ -26,8 +26,14 @@ declare global {
   }
 }
 
+export interface TurnstileTokenResult {
+  token?: string;
+  reason?: "script_blocked" | "cloudflare_error" | "timeout";
+  code?: string;
+}
+
 export interface TurnstileController {
-  getToken: () => Promise<string | undefined>;
+  getToken: () => Promise<TurnstileTokenResult>;
 }
 
 interface TurnstileInvisibleProps {
@@ -41,10 +47,12 @@ export default function TurnstileInvisible({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
+  const scriptFailedRef = useRef(false);
+  const lastErrorCodeRef = useRef<string | undefined>(undefined);
   const resettingRef = useRef(false);
-  const pendingResolveRef = useRef<((token: string | undefined) => void) | null>(
-    null
-  );
+  const pendingResolveRef = useRef<
+    ((res: TurnstileTokenResult) => void) | null
+  >(null);
 
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
@@ -56,7 +64,7 @@ export default function TurnstileInvisible({
     if (!mounted) return;
     if (!siteKey) {
       controllerRef.current = {
-        getToken: async () => undefined,
+        getToken: async () => ({}),
       };
       return;
     }
@@ -69,6 +77,7 @@ export default function TurnstileInvisible({
         return;
       }
       resettingRef.current = true;
+      lastErrorCodeRef.current = undefined;
       try {
         window.turnstile.reset(widgetIdRef.current);
       } catch {
@@ -87,6 +96,7 @@ export default function TurnstileInvisible({
       }
 
       resettingRef.current = true;
+      lastErrorCodeRef.current = undefined;
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         appearance: "interaction-only",
@@ -94,11 +104,12 @@ export default function TurnstileInvisible({
         execution: "render",
         callback: (token: string) => {
           resettingRef.current = false;
+          lastErrorCodeRef.current = undefined;
           if (pendingResolveRef.current) {
             const resolve = pendingResolveRef.current;
             pendingResolveRef.current = null;
             tokenRef.current = null;
-            resolve(token);
+            resolve({ token });
             triggerReset();
           } else {
             tokenRef.current = token;
@@ -113,10 +124,14 @@ export default function TurnstileInvisible({
           console.warn("[Turnstile] Verification error:", code);
           resettingRef.current = false;
           tokenRef.current = null;
+          lastErrorCodeRef.current = code ? String(code) : "unknown";
           if (pendingResolveRef.current) {
             const resolve = pendingResolveRef.current;
             pendingResolveRef.current = null;
-            resolve(undefined);
+            resolve({
+              reason: "cloudflare_error",
+              code: lastErrorCodeRef.current,
+            });
           }
         },
       });
@@ -129,7 +144,18 @@ export default function TurnstileInvisible({
         "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
       script.async = true;
       script.defer = true;
-      script.onload = mountWidget;
+      script.onload = () => {
+        scriptFailedRef.current = false;
+        mountWidget();
+      };
+      script.onerror = () => {
+        scriptFailedRef.current = true;
+        if (pendingResolveRef.current) {
+          const resolve = pendingResolveRef.current;
+          pendingResolveRef.current = null;
+          resolve({ reason: "script_blocked" });
+        }
+      };
       document.head.appendChild(script);
     }
 
@@ -150,8 +176,13 @@ export default function TurnstileInvisible({
           if (tokenRef.current) {
             const readyToken = tokenRef.current;
             tokenRef.current = null;
-            resolve(readyToken);
+            resolve({ token: readyToken });
             triggerReset();
+            return;
+          }
+
+          if (scriptFailedRef.current) {
+            resolve({ reason: "script_blocked" });
             return;
           }
 
@@ -167,9 +198,18 @@ export default function TurnstileInvisible({
             if (pendingResolveRef.current) {
               const r = pendingResolveRef.current;
               pendingResolveRef.current = null;
-              r(undefined);
+              if (!window.turnstile) {
+                r({ reason: "script_blocked" });
+              } else if (lastErrorCodeRef.current) {
+                r({
+                  reason: "cloudflare_error",
+                  code: lastErrorCodeRef.current,
+                });
+              } else {
+                r({ reason: "timeout" });
+              }
             }
-          }, 3_500);
+          }, 10_000);
         }),
     };
 

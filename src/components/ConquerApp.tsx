@@ -536,8 +536,16 @@ export default function ConquerApp({
                               style={{ width: `${pctA}%` }}
                             />
                           </div>
-                          <div className="mt-1.5 text-center text-[11px] font-extrabold text-white">
-                            {pctA}% — {pctB}%
+                          <div className="mt-1.5 text-center text-[11px] font-extrabold text-white tabular-nums">
+                            {pctA}% — {pctB}% •{" "}
+                            {new Intl.NumberFormat("en-US", {
+                              notation:
+                                m.votes_a + m.votes_b >= 1_000_000
+                                  ? "compact"
+                                  : "standard",
+                              maximumFractionDigits: 1,
+                            }).format(m.votes_a + m.votes_b)}{" "}
+                            votes
                           </div>
                         </button>
                       );

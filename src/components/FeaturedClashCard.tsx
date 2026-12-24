@@ -74,7 +74,7 @@ export default function FeaturedClashCard({
   const particleIdRef = useRef(0);
   const autoSubmitGuardRef = useRef(false);
   const turnstileRef = useRef<TurnstileController>({
-    getToken: async () => undefined,
+    getToken: async () => ({}),
   });
 
   useEffect(() => {
@@ -122,10 +122,41 @@ export default function FeaturedClashCard({
       setErrorMsg(null);
 
       try {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          setErrorMsg(
+            "No internet connection. Please check your internet and try again."
+          );
+          return;
+        }
+
         // Only wait for a fresh Turnstile token on the first submission for this match;
         // once the IP is verified (usedBudget > 0), skip waiting so follow-up submits are instant.
-        const token =
-          usedBudget === 0 ? await turnstileRef.current.getToken() : undefined;
+        const turnstileEnabled = Boolean(
+          process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
+        );
+        const turnstileRes =
+          usedBudget === 0
+            ? await turnstileRef.current.getToken()
+            : { token: undefined };
+        const token = turnstileRes.token;
+
+        if (usedBudget === 0 && turnstileEnabled && !token) {
+          if (turnstileRes.reason === "script_blocked") {
+            setErrorMsg(
+              "Security check couldn't load — check your internet connection or disable ad/tracker blockers (e.g. Brave Shields) for this site."
+            );
+          } else if (turnstileRes.reason === "cloudflare_error") {
+            setErrorMsg(
+              `Security check failed (code ${turnstileRes.code ?? "error"}). Please refresh and try again.`
+            );
+          } else {
+            setErrorMsg(
+              "Security check timed out — slow connection or incomplete check. Please tap Submit again."
+            );
+          }
+          return;
+        }
+
         const res = await fetch("/api/vote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -176,7 +207,9 @@ export default function FeaturedClashCard({
 
         onVotesCommitted(data);
       } catch {
-        setErrorMsg("Network error. Please try again.");
+        setErrorMsg(
+          "Unable to reach the server. Please check your internet connection and try again."
+        );
       } finally {
         setSubmitting(false);
         autoSubmitGuardRef.current = false;
@@ -478,9 +511,9 @@ export default function FeaturedClashCard({
         )}
       </div>
 
-      {/* Clean Live Percentage Bar */}
+      {/* Clean Live Global Percentage Bar */}
       <div className="border-t border-pink-100 pt-3">
-        <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-bold">
           <div className="flex items-center gap-1.5 text-[#24111B]">
             <CountryFlag
               iso={match.country_a_info.id}
@@ -492,6 +525,11 @@ export default function FeaturedClashCard({
               ({formatNumber(match.votes_a)})
             </span>
           </div>
+
+          <span className="text-[11px] font-extrabold text-[#7A4D62] tabular-nums">
+            {formatNumber(totalVotes)} total{" "}
+            {totalVotes === 1 ? "vote" : "votes"}
+          </span>
 
           <div className="flex items-center gap-1.5 text-[#24111B]">
             <span className="text-[11px] font-medium text-[#7A4D62]">
