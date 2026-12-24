@@ -58,9 +58,7 @@ export default function FeaturedClashCard({
   nextRolloverUtc,
   onVotesCommitted,
 }: FeaturedClashCardProps) {
-  const [countdown, setCountdown] = useState(() =>
-    formatCountdown(nextRolloverUtc)
-  );
+  const [countdown, setCountdown] = useState("--h --m left");
   const [usedBudget, setUsedBudget] = useState(0);
   const [pendingA, setPendingA] = useState(0);
   const [pendingB, setPendingB] = useState(0);
@@ -308,7 +306,10 @@ export default function FeaturedClashCard({
           </h1>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-[#D61F69]">
+        <span
+          suppressHydrationWarning
+          className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-[#D61F69]"
+        >
           <Clock className="h-3 w-3" />
           {countdown}
         </span>

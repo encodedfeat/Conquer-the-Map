@@ -66,9 +66,7 @@ export default function ConquerApp({
   const [selectedScheduleDay, setSelectedScheduleDay] = useState<number | "all">(
     "all"
   );
-  const [headerTimer, setHeaderTimer] = useState(() =>
-    formatHeaderTimer(initialMatches.stats.next_rollover_utc)
-  );
+  const [headerTimer, setHeaderTimer] = useState("-- : -- : --");
   const [presence, setPresence] = useState<{
     online: number;
     unique_visitors: number;
@@ -350,7 +348,10 @@ export default function ConquerApp({
             {/* Center: Big Timer */}
             <div className="flex shrink-0 items-center justify-center gap-1.5 sm:gap-2">
               <Clock className="h-4 w-4 text-white/90 sm:h-6 sm:w-6" />
-              <span className="text-lg font-black tracking-wider text-white tabular-nums drop-shadow-sm sm:text-2xl md:text-3xl md:tracking-widest">
+              <span
+                suppressHydrationWarning
+                className="text-lg font-black tracking-wider text-white tabular-nums drop-shadow-sm sm:text-2xl md:text-3xl md:tracking-widest"
+              >
                 {headerTimer}
               </span>
             </div>
