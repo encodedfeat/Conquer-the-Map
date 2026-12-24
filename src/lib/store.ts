@@ -1,0 +1,730 @@
+import {
+  buildInitialTournamentState,
+  NUMERIC_BY_ISO,
+} from "@/data/countries";
+import { getRedis, isRedisConfigured } from "@/lib/redis";
+import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import type {
+  Country,
+  DailyHistory,
+  EmpireSummary,
+  MapCountryOwnership,
+  MapResponse,
+  Match,
+  MatchesResponse,
+  MatchWithCountries,
+  TournamentStats,
+  VoteResponse,
+} from "@/types";
+
+const MAX_VOTES_PER_IP = 100;
+const BUDGET_TTL_SECONDS = 25 * 60 * 60; // 25 hours
+const DEMO_STATE_VERSION = 2;
+
+interface DemoState {
+  version: number;
+  countries: Country[];
+  matches: Match[];
+  dailyHistory: DailyHistory[];
+  currentDay: number;
+  budgets: Map<string, { used: number; expiresAt: number }>;
+}
+
+// Persist demo state across Next.js hot reloads in development
+const globalForStore = globalThis as unknown as {
+  __conquerDemoState?: DemoState;
+};
+
+function getDemoState(): DemoState {
+  if (
+    !globalForStore.__conquerDemoState ||
+    globalForStore.__conquerDemoState.version !== DEMO_STATE_VERSION
+  ) {
+    const initial = buildInitialTournamentState();
+    globalForStore.__conquerDemoState = {
+      version: DEMO_STATE_VERSION,
+      ...initial,
+      budgets: new Map(),
+    };
+  }
+  return globalForStore.__conquerDemoState;
+}
+
+export function getNextMidnightUtcIso(): string {
+  const now = new Date();
+  const next = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + 1,
+      0,
+      0,
+      0,
+      0
+    )
+  );
+  return next.toISOString();
+}
+
+function computeStats(
+  countries: Country[],
+  matches: Match[],
+  fallbackDay: number
+): TournamentStats {
+  const activeDay =
+    matches.find((m) => m.status === "active")?.day_number ?? fallbackDay;
+  const aliveCount = countries.filter((c) => c.status === "alive").length;
+  const conqueredCount = countries.length - aliveCount;
+
+  return {
+    day_number: activeDay,
+    empires_left: aliveCount,
+    conquered_count: conqueredCount,
+    total_countries: countries.length,
+    next_rollover_utc: getNextMidnightUtcIso(),
+  };
+}
+
+function hydrateMatches(
+  matches: Match[],
+  countries: Country[]
+): MatchWithCountries[] {
+  const byId = new Map(countries.map((c) => [c.id, c]));
+  const territoryCounts = new Map<string, number>();
+  for (const c of countries) {
+    territoryCounts.set(
+      c.current_owner,
+      (territoryCounts.get(c.current_owner) ?? 0) + 1
+    );
+  }
+
+  return matches
+    .map((m) => {
+      const a = byId.get(m.country_a);
+      const b = byId.get(m.country_b);
+      if (!a || !b) return null;
+      return {
+        ...m,
+        country_a_info: a,
+        country_b_info: b,
+        territories_a: territoryCounts.get(a.id) ?? 1,
+        territories_b: territoryCounts.get(b.id) ?? 1,
+      };
+    })
+    .filter((m): m is MatchWithCountries => m !== null);
+}
+
+async function fetchLiveRedisScores(
+  match: Match
+): Promise<{ votes_a: number; votes_b: number }> {
+  const redis = getRedis();
+  if (!redis) {
+    return { votes_a: match.votes_a, votes_b: match.votes_b };
+  }
+
+  const hash = await redis.hgetall<Record<string, string | number>>(
+    `match:${match.id}`
+  );
+  if (!hash) {
+    return { votes_a: match.votes_a, votes_b: match.votes_b };
+  }
+
+  const redisA = Number(hash[match.country_a] ?? 0);
+  const redisB = Number(hash[match.country_b] ?? 0);
+  return {
+    votes_a: match.votes_a + (Number.isFinite(redisA) ? redisA : 0),
+    votes_b: match.votes_b + (Number.isFinite(redisB) ? redisB : 0),
+  };
+}
+
+async function loadCountriesAndMatches(): Promise<{
+  countries: Country[];
+  matches: Match[];
+  dailyHistory: DailyHistory[];
+  currentDay: number;
+  mode: "production" | "demo";
+}> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    const state = getDemoState();
+    return {
+      countries: state.countries,
+      matches: state.matches,
+      dailyHistory: state.dailyHistory,
+      currentDay: state.currentDay,
+      mode: "demo",
+    };
+  }
+
+  const [countriesRes, matchesRes, historyRes] = await Promise.all([
+    supabase.from("countries").select("*"),
+    supabase.from("matches").select("*").order("day_number", { ascending: true }),
+    supabase
+      .from("daily_history")
+      .select("*")
+      .order("day_number", { ascending: true }),
+  ]);
+
+  if (countriesRes.error || matchesRes.error || historyRes.error) {
+    throw new Error(
+      countriesRes.error?.message ||
+        matchesRes.error?.message ||
+        historyRes.error?.message ||
+        "Failed to load data from Supabase."
+    );
+  }
+
+  const countries: Country[] = (countriesRes.data ?? []).map((row) => ({
+    id: row.id,
+    numeric_id: NUMERIC_BY_ISO[row.id] ?? "",
+    name: row.name,
+    flag_emoji: row.flag_emoji,
+    current_owner: row.current_owner ?? row.id,
+    status: row.status,
+    color: row.color,
+  }));
+
+  const matches: Match[] = (matchesRes.data ?? []).map((row) => ({
+    id: row.id,
+    day_number: Number(row.day_number),
+    country_a: row.country_a,
+    country_b: row.country_b,
+    is_featured: Boolean(row.is_featured),
+    scheduled_date: row.scheduled_date,
+    status: row.status,
+    votes_a: Number(row.votes_a ?? 0),
+    votes_b: Number(row.votes_b ?? 0),
+    winner: row.winner ?? null,
+  }));
+
+  const dailyHistory: DailyHistory[] = (historyRes.data ?? []).map((row) => ({
+    day_number: Number(row.day_number),
+    conquered_map_state: row.conquered_map_state ?? {},
+    summary_text: row.summary_text ?? "",
+    created_at: row.created_at,
+  }));
+
+  const maxDay =
+    matches.reduce((acc, m) => Math.max(acc, m.day_number), 1) || 1;
+
+  return {
+    countries,
+    matches,
+    dailyHistory,
+    currentDay: maxDay,
+    mode: "production",
+  };
+}
+
+export async function getMatchesPayload(): Promise<MatchesResponse> {
+  const { countries, matches, currentDay, mode } =
+    await loadCountriesAndMatches();
+
+  // Merge live Redis scores for active matches
+  const enrichedMatches = await Promise.all(
+    matches.map(async (m) => {
+      if (m.status !== "active") return m;
+      const live = await fetchLiveRedisScores(m);
+      return { ...m, votes_a: live.votes_a, votes_b: live.votes_b };
+    })
+  );
+
+  const hydrated = hydrateMatches(enrichedMatches, countries);
+
+  const active = hydrated
+    .filter((m) => m.status === "active")
+    .sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+
+  const upcoming = hydrated
+    .filter((m) => m.status === "upcoming")
+    .sort(
+      (a, b) =>
+        a.day_number - b.day_number ||
+        Number(b.is_featured) - Number(a.is_featured)
+    );
+
+  const past_ended = hydrated
+    .filter((m) => m.status === "ended")
+    .sort(
+      (a, b) =>
+        a.day_number - b.day_number ||
+        Number(b.is_featured) - Number(a.is_featured)
+    );
+
+  const recent_ended = [...past_ended]
+    .sort((a, b) => b.day_number - a.day_number)
+    .slice(0, 12);
+
+  return {
+    stats: computeStats(countries, enrichedMatches, currentDay),
+    active,
+    upcoming,
+    recent_ended,
+    past_ended,
+    mode,
+  };
+}
+
+export async function getMapPayload(): Promise<MapResponse> {
+  const { countries, matches, dailyHistory, currentDay } =
+    await loadCountriesAndMatches();
+
+  const byId = new Map(countries.map((c) => [c.id, c]));
+  const countriesMap: Record<string, MapCountryOwnership> = {};
+  const byNumericId: Record<string, MapCountryOwnership> = {};
+  const empireBuckets = new Map<string, string[]>();
+
+  for (const c of countries) {
+    const owner = byId.get(c.current_owner) ?? c;
+    const entry: MapCountryOwnership = {
+      id: c.id,
+      numeric_id: c.numeric_id,
+      name: c.name,
+      flag_emoji: c.flag_emoji,
+      current_owner: owner.id,
+      owner_name: owner.name,
+      owner_flag: owner.flag_emoji,
+      status: c.status,
+      color: owner.color,
+    };
+    countriesMap[c.id] = entry;
+    if (c.numeric_id) {
+      byNumericId[c.numeric_id] = entry;
+    }
+
+    const list = empireBuckets.get(owner.id) ?? [];
+    list.push(c.name);
+    empireBuckets.set(owner.id, list);
+  }
+
+  const empires: EmpireSummary[] = Array.from(empireBuckets.entries())
+    .map(([ownerId, territories]) => {
+      const owner = byId.get(ownerId);
+      if (!owner) return null;
+      return {
+        id: owner.id,
+        name: owner.name,
+        flag_emoji: owner.flag_emoji,
+        color: owner.color,
+        territory_count: territories.length,
+        territories: territories.sort(),
+      };
+    })
+    .filter((e): e is EmpireSummary => e !== null)
+    .sort((a, b) => b.territory_count - a.territory_count);
+
+  const featured =
+    matches.find((m) => m.status === "active" && m.is_featured) ??
+    matches.find((m) => m.status === "active") ??
+    null;
+
+  const featuredA = featured ? byId.get(featured.country_a) : null;
+  const featuredB = featured ? byId.get(featured.country_b) : null;
+
+  return {
+    stats: computeStats(countries, matches, currentDay),
+    countries: countriesMap,
+    by_numeric_id: byNumericId,
+    empires,
+    daily_history: dailyHistory,
+    featured_clash:
+      featured && featuredA && featuredB
+        ? {
+            match_id: featured.id,
+            country_a: featuredA.id,
+            country_b: featuredB.id,
+            numeric_a: featuredA.numeric_id,
+            numeric_b: featuredB.numeric_id,
+            label: `${featuredA.name} vs ${featuredB.name}`,
+          }
+        : null,
+  };
+}
+
+export class VoteError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function castVotes(params: {
+  matchId: string;
+  votedCountry: string;
+  voteCount: number;
+  ipHash: string;
+}): Promise<VoteResponse> {
+  const clampedVotes = Math.max(
+    1,
+    Math.min(MAX_VOTES_PER_IP, Math.floor(Number(params.voteCount)))
+  );
+  if (!Number.isFinite(clampedVotes) || clampedVotes < 1) {
+    throw new VoteError("Invalid vote_count.", 400);
+  }
+
+  const { matches } = await loadCountriesAndMatches();
+  const match = matches.find((m) => m.id === params.matchId);
+  if (!match) {
+    throw new VoteError("Match not found.", 404);
+  }
+  if (match.status !== "active") {
+    throw new VoteError("This battle is no longer active.", 400);
+  }
+
+  const votedCountry = params.votedCountry.toUpperCase();
+  if (votedCountry !== match.country_a && votedCountry !== match.country_b) {
+    throw new VoteError(
+      "Voted country is not a participant in this match.",
+      400
+    );
+  }
+
+  const budgetKey = `budget:${match.id}:${params.ipHash}`;
+  const matchKey = `match:${match.id}`;
+  const redis = getRedis();
+
+  if (redis && isRedisConfigured()) {
+    const usedRaw = await redis.get<number | string>(budgetKey);
+    const used = Number(usedRaw ?? 0);
+    const allowed = Math.min(clampedVotes, MAX_VOTES_PER_IP - used);
+
+    if (allowed <= 0) {
+      throw new VoteError(
+        "You have used all 100 votes for this match!",
+        429
+      );
+    }
+
+    const pipeline = redis.pipeline();
+    pipeline.incrby(budgetKey, allowed);
+    pipeline.expire(budgetKey, BUDGET_TTL_SECONDS);
+    pipeline.hincrby(matchKey, votedCountry, allowed);
+    await pipeline.exec();
+
+    const updatedScores = await fetchLiveRedisScores(match);
+    const newUsed = used + allowed;
+
+    return {
+      match_id: match.id,
+      voted_country: votedCountry,
+      accepted_votes: allowed,
+      votes_a: updatedScores.votes_a,
+      votes_b: updatedScores.votes_b,
+      used_budget: newUsed,
+      remaining_budget: Math.max(0, MAX_VOTES_PER_IP - newUsed),
+    };
+  }
+
+  // In-memory demo mode budget + score update
+  const state = getDemoState();
+  const now = Date.now();
+  const existing = state.budgets.get(budgetKey);
+  const used = existing && existing.expiresAt > now ? existing.used : 0;
+  const allowed = Math.min(clampedVotes, MAX_VOTES_PER_IP - used);
+
+  if (allowed <= 0) {
+    throw new VoteError("You have used all 100 votes for this match!", 429);
+  }
+
+  const newUsed = used + allowed;
+  state.budgets.set(budgetKey, {
+    used: newUsed,
+    expiresAt: now + BUDGET_TTL_SECONDS * 1000,
+  });
+
+  const demoMatch = state.matches.find((m) => m.id === match.id)!;
+  if (votedCountry === demoMatch.country_a) {
+    demoMatch.votes_a += allowed;
+  } else {
+    demoMatch.votes_b += allowed;
+  }
+
+  return {
+    match_id: demoMatch.id,
+    voted_country: votedCountry,
+    accepted_votes: allowed,
+    votes_a: demoMatch.votes_a,
+    votes_b: demoMatch.votes_b,
+    used_budget: newUsed,
+    remaining_budget: Math.max(0, MAX_VOTES_PER_IP - newUsed),
+  };
+}
+
+export interface RolloverResult {
+  conquered_matches: Array<{
+    match_id: string;
+    winner: string;
+    loser: string;
+    votes_a: number;
+    votes_b: number;
+  }>;
+  activated_matches: string[];
+  auto_paired_matches: string[];
+  snapshot_day: number;
+}
+
+export async function runMidnightConquestRollover(): Promise<RolloverResult> {
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  const tomorrowDate = new Date();
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+  const tomorrowUtc = tomorrowDate.toISOString().slice(0, 10);
+
+  const supabase = getSupabaseAdmin();
+  const redis = getRedis();
+
+  if (supabase && isSupabaseConfigured()) {
+    const { data: activeMatches, error: activeErr } = await supabase
+      .from("matches")
+      .select("*")
+      .eq("status", "active")
+      .lte("scheduled_date", todayUtc);
+
+    if (activeErr) throw new Error(activeErr.message);
+
+    const conqueredMatches: RolloverResult["conquered_matches"] = [];
+    let latestDay = 1;
+
+    for (const m of activeMatches ?? []) {
+      latestDay = Math.max(latestDay, Number(m.day_number));
+      const scores = await fetchLiveRedisScores({
+        ...m,
+        votes_a: Number(m.votes_a ?? 0),
+        votes_b: Number(m.votes_b ?? 0),
+      });
+
+      let votesA = scores.votes_a;
+      let votesB = scores.votes_b;
+      if (votesA === votesB) {
+        // Tie-breaker: award 1 tie-breaker vote randomly
+        if (Math.random() < 0.5) votesA += 1;
+        else votesB += 1;
+      }
+
+      const winnerId = votesA > votesB ? m.country_a : m.country_b;
+      const loserId = winnerId === m.country_a ? m.country_b : m.country_a;
+
+      // Atomic Postgres transaction via RPC
+      const { error: rpcErr } = await supabase.rpc("conquer_territory", {
+        p_match_id: m.id,
+        p_votes_a: votesA,
+        p_votes_b: votesB,
+        p_winner_id: winnerId,
+        p_loser_id: loserId,
+      });
+
+      if (rpcErr) {
+        // Fallback if RPC wasn't created yet
+        await supabase
+          .from("matches")
+          .update({
+            votes_a: votesA,
+            votes_b: votesB,
+            winner: winnerId,
+            status: "ended",
+          })
+          .eq("id", m.id);
+        await supabase
+          .from("countries")
+          .update({ current_owner: winnerId })
+          .eq("current_owner", loserId);
+        await supabase
+          .from("countries")
+          .update({ status: "eliminated" })
+          .eq("id", loserId);
+      }
+
+      if (redis) {
+        await redis.del(`match:${m.id}`);
+      }
+
+      conqueredMatches.push({
+        match_id: m.id,
+        winner: winnerId,
+        loser: loserId,
+        votes_a: votesA,
+        votes_b: votesB,
+      });
+    }
+
+    // Save snapshot into daily_history
+    const { data: updatedCountries } = await supabase
+      .from("countries")
+      .select("id, current_owner, status, name");
+
+    const mapState: Record<string, string> = {};
+    for (const c of updatedCountries ?? []) {
+      mapState[c.id] = c.current_owner ?? c.id;
+    }
+
+    const summaryText =
+      conqueredMatches.length > 0
+        ? `Day ${latestDay}: ${conqueredMatches
+            .map((c) => `${c.winner} conquered ${c.loser}`)
+            .join(" • ")}`
+        : `Day ${latestDay}: No active matches concluded.`;
+
+    if (conqueredMatches.length > 0) {
+      await supabase.from("daily_history").upsert({
+        day_number: latestDay,
+        conquered_map_state: mapState,
+        summary_text: summaryText,
+      });
+    }
+
+    // Activate next scheduled matches
+    const { data: upcoming } = await supabase
+      .from("matches")
+      .select("*")
+      .eq("status", "upcoming")
+      .order("day_number", { ascending: true });
+
+    const activated: string[] = [];
+    const autoPaired: string[] = [];
+
+    if (upcoming && upcoming.length > 0) {
+      const nextDay = upcoming[0].day_number;
+      const toActivate = upcoming.filter((u) => u.day_number === nextDay);
+      for (const u of toActivate) {
+        await supabase
+          .from("matches")
+          .update({ status: "active", scheduled_date: tomorrowUtc })
+          .eq("id", u.id);
+        activated.push(u.id);
+      }
+    } else {
+      // Auto-pair remaining alive empires for the next round
+      const alive = (updatedCountries ?? []).filter(
+        (c) => c.status === "alive"
+      );
+      const shuffled = [...alive].sort(() => Math.random() - 0.5);
+      const nextDay = latestDay + 1;
+      const pairCount = Math.min(4, Math.floor(shuffled.length / 2));
+
+      for (let i = 0; i < pairCount; i++) {
+        const a = shuffled[i * 2];
+        const b = shuffled[i * 2 + 1];
+        const matchId = `day${nextDay}-${a.id.toLowerCase()}-${b.id.toLowerCase()}`;
+        await supabase.from("matches").insert({
+          id: matchId,
+          day_number: nextDay,
+          country_a: a.id,
+          country_b: b.id,
+          is_featured: i === 0,
+          scheduled_date: tomorrowUtc,
+          status: "active",
+          votes_a: 0,
+          votes_b: 0,
+        });
+        autoPaired.push(matchId);
+      }
+    }
+
+    return {
+      conquered_matches: conqueredMatches,
+      activated_matches: activated,
+      auto_paired_matches: autoPaired,
+      snapshot_day: latestDay,
+    };
+  }
+
+  // Demo mode rollover
+  const state = getDemoState();
+  const dueActive = state.matches.filter((m) => m.status === "active");
+  const conqueredMatches: RolloverResult["conquered_matches"] = [];
+  let latestDay = state.currentDay;
+
+  for (const m of dueActive) {
+    latestDay = Math.max(latestDay, m.day_number);
+    let votesA = m.votes_a;
+    let votesB = m.votes_b;
+    if (votesA === votesB) {
+      votesA += 1;
+    }
+    const winnerId = votesA > votesB ? m.country_a : m.country_b;
+    const loserId = winnerId === m.country_a ? m.country_b : m.country_a;
+
+    m.votes_a = votesA;
+    m.votes_b = votesB;
+    m.winner = winnerId;
+    m.status = "ended";
+
+    for (const c of state.countries) {
+      if (c.current_owner === loserId) {
+        c.current_owner = winnerId;
+      }
+    }
+    const loserCountry = state.countries.find((c) => c.id === loserId);
+    if (loserCountry) loserCountry.status = "eliminated";
+
+    conqueredMatches.push({
+      match_id: m.id,
+      winner: winnerId,
+      loser: loserId,
+      votes_a: votesA,
+      votes_b: votesB,
+    });
+  }
+
+  if (conqueredMatches.length > 0) {
+    const mapState = Object.fromEntries(
+      state.countries.map((c) => [c.id, c.current_owner])
+    );
+    state.dailyHistory.push({
+      day_number: latestDay,
+      conquered_map_state: mapState,
+      summary_text: `Day ${latestDay}: ${conqueredMatches
+        .map((c) => `${c.winner} conquered ${c.loser}`)
+        .join(" • ")}`,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  const upcoming = state.matches
+    .filter((m) => m.status === "upcoming")
+    .sort((a, b) => a.day_number - b.day_number);
+
+  const activated: string[] = [];
+  const autoPaired: string[] = [];
+
+  if (upcoming.length > 0) {
+    const nextDay = upcoming[0].day_number;
+    state.currentDay = nextDay;
+    for (const u of upcoming.filter((m) => m.day_number === nextDay)) {
+      u.status = "active";
+      u.scheduled_date = tomorrowUtc;
+      activated.push(u.id);
+    }
+  } else {
+    const alive = state.countries.filter((c) => c.status === "alive");
+    const shuffled = [...alive].sort(() => Math.random() - 0.5);
+    const nextDay = latestDay + 1;
+    state.currentDay = nextDay;
+    const pairCount = Math.min(4, Math.floor(shuffled.length / 2));
+    for (let i = 0; i < pairCount; i++) {
+      const a = shuffled[i * 2];
+      const b = shuffled[i * 2 + 1];
+      const matchId = `day${nextDay}-${a.id.toLowerCase()}-${b.id.toLowerCase()}`;
+      state.matches.push({
+        id: matchId,
+        day_number: nextDay,
+        country_a: a.id,
+        country_b: b.id,
+        is_featured: i === 0,
+        scheduled_date: tomorrowUtc,
+        status: "active",
+        votes_a: 0,
+        votes_b: 0,
+        winner: null,
+      });
+      autoPaired.push(matchId);
+    }
+  }
+
+  return {
+    conquered_matches: conqueredMatches,
+    activated_matches: activated,
+    auto_paired_matches: autoPaired,
+    snapshot_day: latestDay,
+  };
+}

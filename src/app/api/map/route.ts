@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { getMapPayload } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const payload = await getMapPayload();
+    return NextResponse.json(payload, {
+      status: 200,
+      headers: {
+        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30",
+      },
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to load world map.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
