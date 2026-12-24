@@ -67,3 +67,9 @@ BEGIN
   WHERE id = p_loser_id;
 END;
 $$;
+
+-- Grant full access to server-side service_role (keeps public/anon locked out via RLS)
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE countries, matches, daily_history TO service_role;
+GRANT EXECUTE ON FUNCTION conquer_territory(VARCHAR, BIGINT, BIGINT, VARCHAR, VARCHAR) TO service_role;
+
