@@ -759,13 +759,25 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
   const redis = getRedis();
 
   if (supabase && isSupabaseConfigured()) {
+    // Strictly < todayUtc ensures idempotency: Day 1 (scheduled_date = yesterday) settles at
+    // 00:00 UTC today, Day 2 activates with scheduled_date = todayUtc, and any duplicate cron
+    // trigger later today becomes a safe no-op instead of prematurely ending Day 2.
     const { data: activeMatches, error: activeErr } = await supabase
       .from("matches")
       .select("*")
       .eq("status", "active")
-      .lte("scheduled_date", todayUtc);
+      .lt("scheduled_date", todayUtc);
 
     if (activeErr) throw new Error(activeErr.message);
+
+    if (!activeMatches || activeMatches.length === 0) {
+      return {
+        conquered_matches: [],
+        activated_matches: [],
+        auto_paired_matches: [],
+        snapshot_day: 0,
+      };
+    }
 
     const normalizedActive: Match[] = (activeMatches ?? []).map((m) => ({
       ...m,
