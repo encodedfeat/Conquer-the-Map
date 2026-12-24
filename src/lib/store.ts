@@ -43,7 +43,15 @@ const globalForStore = globalThis as unknown as {
   __conquerDemoState?: DemoState;
   __conquerLastKnownGood?: LoadedSnapshot;
   __conquerLastKnownGoodAt?: number;
+  __conquerLiveScores?: Map<string, { votes_a: number; votes_b: number }>;
 };
+
+function getLiveScoresCache(): Map<string, { votes_a: number; votes_b: number }> {
+  if (!globalForStore.__conquerLiveScores) {
+    globalForStore.__conquerLiveScores = new Map();
+  }
+  return globalForStore.__conquerLiveScores;
+}
 
 const MATCH_META_CACHE_TTL_MS = 60_000;
 
@@ -167,34 +175,56 @@ function hydrateMatches(
 async function fetchAllActiveRedisScores(
   activeMatches: Match[]
 ): Promise<Map<string, { votes_a: number; votes_b: number }>> {
+  const cache = getLiveScoresCache();
   const out = new Map<string, { votes_a: number; votes_b: number }>();
+
   for (const m of activeMatches) {
-    out.set(m.id, { votes_a: m.votes_a, votes_b: m.votes_b });
+    const cached = cache.get(m.id);
+    out.set(m.id, {
+      votes_a: Math.max(m.votes_a, cached?.votes_a ?? 0),
+      votes_b: Math.max(m.votes_b, cached?.votes_b ?? 0),
+    });
   }
 
   const redis = getRedis();
   if (!redis || activeMatches.length === 0) return out;
 
-  try {
-    // Single pipelined HTTP request for ALL active matches at once
-    const pipeline = redis.pipeline();
-    for (const m of activeMatches) {
-      pipeline.hgetall(`match:${m.id}`);
-    }
-    const results = await pipeline.exec();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      // Single pipelined HTTP request for ALL active matches at once
+      const pipeline = redis.pipeline();
+      for (const m of activeMatches) {
+        pipeline.hgetall(`match:${m.id}`);
+      }
+      const results = await pipeline.exec();
 
-    activeMatches.forEach((m, idx) => {
-      const hash = results[idx] as Record<string, string | number> | null;
-      if (!hash) return;
-      const redisA = Number(hash[m.country_a] ?? 0);
-      const redisB = Number(hash[m.country_b] ?? 0);
-      out.set(m.id, {
-        votes_a: m.votes_a + (Number.isFinite(redisA) ? redisA : 0),
-        votes_b: m.votes_b + (Number.isFinite(redisB) ? redisB : 0),
+      activeMatches.forEach((m, idx) => {
+        const hash = results[idx] as Record<string, string | number> | null;
+        if (!hash) return;
+        const redisA = Number(hash[m.country_a] ?? 0);
+        const redisB = Number(hash[m.country_b] ?? 0);
+        const current = out.get(m.id) ?? { votes_a: m.votes_a, votes_b: m.votes_b };
+        const merged = {
+          votes_a: Math.max(
+            current.votes_a,
+            Number.isFinite(redisA) ? redisA : 0
+          ),
+          votes_b: Math.max(
+            current.votes_b,
+            Number.isFinite(redisB) ? redisB : 0
+          ),
+        };
+        out.set(m.id, merged);
+        cache.set(m.id, merged);
       });
-    });
-  } catch (err) {
-    console.warn("[Redis] Pipelined live score fetch failed:", err);
+      return out;
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 200));
+        continue;
+      }
+      console.warn("[Redis] Pipelined live score fetch failed:", err);
+    }
   }
 
   return out;
@@ -569,10 +599,40 @@ export async function castVotes(params: {
     > | null;
     const redisA = Number(hash?.[match.country_a] ?? 0);
     const redisB = Number(hash?.[match.country_b] ?? 0);
+    const cache = getLiveScoresCache();
+    const prevCached = cache.get(match.id);
     const updatedScores = {
-      votes_a: match.votes_a + (Number.isFinite(redisA) ? redisA : 0),
-      votes_b: match.votes_b + (Number.isFinite(redisB) ? redisB : 0),
+      votes_a: Math.max(
+        match.votes_a,
+        prevCached?.votes_a ?? 0,
+        Number.isFinite(redisA) ? redisA : 0
+      ),
+      votes_b: Math.max(
+        match.votes_b,
+        prevCached?.votes_b ?? 0,
+        Number.isFinite(redisB) ? redisB : 0
+      ),
     };
+    cache.set(match.id, updatedScores);
+
+    // Sync latest totals into Supabase in the background so votes are durable
+    // in Postgres too (visible in Supabase Table Editor & resilient to Redis blips)
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      void supabase
+        .from("matches")
+        .update({
+          votes_a: updatedScores.votes_a,
+          votes_b: updatedScores.votes_b,
+        })
+        .eq("id", match.id)
+        .then(({ error }) => {
+          if (error) {
+            console.warn("[Supabase] Background vote sync error:", error.message);
+          }
+        });
+    }
+
     const newUsed = used + totalAccepted;
 
     return {
