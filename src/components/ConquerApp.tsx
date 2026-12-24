@@ -73,6 +73,9 @@ export default function ConquerApp({
   const [selectedPastDay, setSelectedPastDay] = useState<number>(
     initialMatches.past_ended[0]?.day_number ?? 1
   );
+  const [selectedScheduleDay, setSelectedScheduleDay] = useState<number | "all">(
+    "all"
+  );
   const [headerTimer, setHeaderTimer] = useState(() =>
     formatHeaderTimer(initialMatches.stats.next_rollover_utc)
   );
@@ -220,6 +223,28 @@ export default function ConquerApp({
       0
     );
   }, [selectedDayMatches]);
+
+  // Combined Phase 1 Schedule grouped by Day (includes today's active Day 1 + all upcoming days)
+  const scheduleByDay = useMemo(() => {
+    const allScheduled = [...matchesData.active, ...matchesData.upcoming].sort(
+      (a, b) =>
+        a.day_number - b.day_number ||
+        Number(b.is_featured) - Number(a.is_featured)
+    );
+    const groups = new Map<number, MatchWithCountries[]>();
+    for (const m of allScheduled) {
+      const list = groups.get(m.day_number) ?? [];
+      list.push(m);
+      groups.set(m.day_number, list);
+    }
+    return Array.from(groups.entries()).map(([day, matches]) => ({
+      day,
+      date: matches[0]?.scheduled_date ?? "",
+      isLive: matches.some((m) => m.status === "active"),
+      tier: day <= 2 ? ("underdogs" as const) : ("mixed" as const),
+      matches,
+    }));
+  }, [matchesData.active, matchesData.upcoming]);
 
   const handleVotesCommitted = useCallback((res: VoteResponse) => {
     setMatchesData((prev) => ({
@@ -642,55 +667,163 @@ export default function ConquerApp({
           </div>
         )}
 
-        {/* SCHEDULE VIEW */}
+        {/* SCHEDULE VIEW (Dedicated Phase 1 Schedule) */}
         {activeTab === "schedule" && (
           <div className="space-y-5">
             <div className="glass-card rounded-2xl p-5">
-              <h2 className="text-lg font-extrabold text-[#24111B]">
-                Upcoming Rivalry Schedule
-              </h2>
-              <p className="mt-1 text-xs text-[#7A4D62]">
-                Every battle runs for 24 hours and concludes permanently at
-                00:00 UTC.
-              </p>
-
-              <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-                {matchesData.upcoming.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md"
-                  >
-                    <div className="flex items-center justify-between text-[11px] font-black text-white uppercase">
-                      <span>Day {m.day_number}</span>
-                      <span className="text-white/90">{m.scheduled_date}</span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 font-extrabold text-white">
-                        <CountryFlag
-                          iso={m.country_a_info.id}
-                          name={m.country_a_info.name}
-                          size="sm"
-                        />
-                        <span>{m.country_a_info.name}</span>
-                      </div>
-                      <span className="rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-black text-white">
-                        VS
-                      </span>
-                      <div className="flex items-center gap-2 font-extrabold text-white">
-                        <span>{m.country_b_info.name}</span>
-                        <CountryFlag
-                          iso={m.country_b_info.id}
-                          name={m.country_b_info.name}
-                          size="sm"
-                        />
-                      </div>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between text-[11px] font-bold text-white/90">
-                      <span>{m.territories_a} territories</span>
-                      <span>{m.territories_b} territories</span>
-                    </div>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-pink-100 px-3 py-1 text-[11px] font-black tracking-wider text-[#D61F69] uppercase">
+                    <span>Phase 1 Schedule</span>
+                    <span>•</span>
+                    <span>{scheduleByDay.length} Days</span>
                   </div>
-                ))}
+                  <h2 className="mt-2 text-xl font-black text-[#24111B]">
+                    Official Phase 1 Rivalry Schedule
+                  </h2>
+                  <p className="mt-1 text-xs text-[#7A4D62]">
+                    Days 1–2 kick off with underdog battles. From Day 3 onward,
+                    every round features 2 big powerhouse countries + 3 underdog
+                    clashes at 00:00 UTC.
+                  </p>
+                </div>
+              </div>
+
+              {/* Horizontal Scrollable Day Filter Tabs */}
+              <div className="no-scrollbar mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto py-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedScheduleDay("all")}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    selectedScheduleDay === "all"
+                      ? "bg-[#FF2E7E] text-white shadow-sm ring-2 ring-pink-300"
+                      : "border border-pink-200 bg-pink-50 text-[#7A4D62] hover:bg-pink-100 hover:text-[#24111B]"
+                  }`}
+                >
+                  All Days
+                </button>
+                {scheduleByDay.map((group) => {
+                  const active = selectedScheduleDay === group.day;
+                  return (
+                    <button
+                      key={group.day}
+                      type="button"
+                      onClick={() => setSelectedScheduleDay(group.day)}
+                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        active
+                          ? "bg-[#FF2E7E] text-white shadow-sm ring-2 ring-pink-300"
+                          : "border border-pink-200 bg-pink-50 text-[#7A4D62] hover:bg-pink-100 hover:text-[#24111B]"
+                      }`}
+                    >
+                      Day {group.day}
+                      {group.isLive ? " • Live" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Day-by-Day Phase 1 Groups */}
+              <div className="mt-5 space-y-6">
+                {scheduleByDay
+                  .filter(
+                    (g) =>
+                      selectedScheduleDay === "all" ||
+                      selectedScheduleDay === g.day
+                  )
+                  .map((group) => (
+                    <div
+                      key={group.day}
+                      className="rounded-2xl border border-pink-100 bg-pink-50/40 p-4"
+                    >
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-black text-[#24111B] uppercase">
+                            Day {group.day}
+                          </h3>
+                          <span className="text-xs font-semibold text-[#7A4D62]">
+                            {group.date} • 00:00 UTC
+                          </span>
+                          {group.isLive && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#00F5A0] px-2.5 py-0.5 text-[10px] font-black text-[#062018] uppercase">
+                              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#062018]" />
+                              Live Now
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="rounded-full border border-pink-200 bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#D61F69] uppercase">
+                          {group.tier === "underdogs"
+                            ? "Underdog Round"
+                            : "2 Big Powers + Underdogs"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                        {group.matches.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex flex-col justify-between rounded-2xl border-2 border-white bg-[#FF4D8D] p-3.5 text-white shadow-md"
+                          >
+                            <div className="flex items-center justify-between text-[10px] font-black uppercase">
+                              <span>
+                                {m.is_featured
+                                  ? group.tier === "mixed"
+                                    ? "★ Big Clash"
+                                    : "★ Main Event"
+                                  : "Underdog Clash"}
+                              </span>
+                              <span className="text-white/85">
+                                {m.status === "active" ? "LIVE" : "00:00 UTC"}
+                              </span>
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-1.5">
+                              <div className="flex min-w-0 items-center gap-1.5 font-extrabold">
+                                <CountryFlag
+                                  iso={m.country_a_info.id}
+                                  name={m.country_a_info.name}
+                                  size="sm"
+                                />
+                                <span className="truncate text-xs sm:text-sm">
+                                  {m.country_a_info.name}
+                                </span>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-black">
+                                VS
+                              </span>
+                              <div className="flex min-w-0 items-center gap-1.5 font-extrabold">
+                                <span className="truncate text-xs sm:text-sm">
+                                  {m.country_b_info.name}
+                                </span>
+                                <CountryFlag
+                                  iso={m.country_b_info.id}
+                                  name={m.country_b_info.name}
+                                  size="sm"
+                                />
+                              </div>
+                            </div>
+
+                            {m.status === "active" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedMatchId(m.id);
+                                  navigateTo("battles");
+                                  window.scrollTo({
+                                    top: 0,
+                                    behavior: "smooth",
+                                  });
+                                }}
+                                className="mt-3 w-full rounded-full bg-white py-1.5 text-[11px] font-black text-[#D61F69] uppercase transition hover:bg-pink-50 active:scale-95"
+                              >
+                                Vote Now →
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
               </div>
             </div>
           </div>
@@ -706,174 +839,201 @@ export default function ConquerApp({
                     Past Days Battle Results
                   </h2>
                   <p className="mt-0.5 text-xs text-[#7A4D62]">
-                    Browse every completed round from Day 1 through Day{" "}
-                    {pastDaysList[pastDaysList.length - 1] ?? 1}.
+                    {pastDaysList.length > 0
+                      ? `Browse every completed round from Day 1 through Day ${
+                          pastDaysList[pastDaysList.length - 1]
+                        }.`
+                      : "Completed daily battle results will appear here after the first 00:00 UTC conquest rollover."}
                   </p>
                 </div>
               </div>
 
-              {/* Day 1 .. Day N Horizontally Scrollable Selector Tabs */}
-              <div className="no-scrollbar mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto py-1">
-                {pastDaysList.map((day) => {
-                  const active = day === selectedPastDay;
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => setSelectedPastDay(day)}
-                      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                        active
-                          ? "bg-[#FF2E7E] text-white shadow-sm ring-2 ring-pink-300"
-                          : "border border-pink-200 bg-pink-50 text-[#7A4D62] hover:bg-pink-100 hover:text-[#24111B]"
-                      }`}
-                    >
-                      Day {day}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Selected Day Summary Stats */}
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md">
-                  <div className="text-[11px] font-extrabold text-white/90 uppercase">
-                    Selected Round
-                  </div>
-                  <div className="mt-1 text-2xl font-black text-white">
-                    Day {selectedPastDay}
-                  </div>
+              {pastDaysList.length === 0 ? (
+                <div className="mt-5 rounded-2xl border-2 border-white bg-[#FF4D8D] p-8 text-center text-white shadow-md">
+                  <History className="mx-auto h-10 w-10 text-white" />
+                  <h3 className="mt-3 text-lg font-black">
+                    Phase 1 — Day 1 Is Live Now!
+                  </h3>
+                  <p className="mx-auto mt-1 max-w-md text-xs font-medium text-white/90">
+                    No rounds have finished yet. Cast your 100 taps in today&apos;s
+                    battles—Day 1 results and total votes will unlock here at
+                    00:00 UTC!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("battles")}
+                    className="mt-4 rounded-full bg-white px-5 py-2 text-xs font-black text-[#D61F69] uppercase transition hover:bg-pink-50"
+                  >
+                    Vote in Day 1 Battles →
+                  </button>
                 </div>
-                <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md">
-                  <div className="text-[11px] font-extrabold text-white/90 uppercase">
-                    Total Matches
-                  </div>
-                  <div className="mt-1 text-2xl font-black text-white">
-                    {selectedDayMatches.length}
-                  </div>
-                </div>
-                <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md">
-                  <div className="text-[11px] font-extrabold text-white/90 uppercase">
-                    Total Votes Cast
-                  </div>
-                  <div className="mt-1 text-2xl font-black text-white tabular-nums">
-                    {new Intl.NumberFormat("en-US").format(
-                      selectedDayTotalVotes
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Match Results Grid for Selected Day */}
-              <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-                {selectedDayMatches.map((m) => {
-                  const total = m.votes_a + m.votes_b;
-                  const pctA =
-                    total > 0
-                      ? Number(((m.votes_a / total) * 100).toFixed(1))
-                      : 50;
-                  const pctB = Number((100 - pctA).toFixed(1));
-                  const aWon = m.winner === m.country_a;
-                  const bWon = m.winner === m.country_b;
-
-                  return (
-                    <div
-                      key={m.id}
-                      className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 text-white shadow-md"
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-black uppercase">
-                        <span>Day {m.day_number}</span>
-                        <span className="rounded-full bg-black/25 px-2.5 py-0.5 tabular-nums">
-                          {new Intl.NumberFormat("en-US").format(total)} votes
-                        </span>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                        {/* Side A */}
-                        <div className="flex flex-col items-start">
-                          <div className="flex items-center gap-1.5 font-extrabold">
-                            <CountryFlag
-                              iso={m.country_a_info.id}
-                              name={m.country_a_info.name}
-                              size="sm"
-                            />
-                            <span className="truncate text-sm">
-                              {m.country_a_info.name}
-                            </span>
-                          </div>
-                          <span className="mt-1 text-[11px] font-bold text-white/90 tabular-nums">
-                            {pctA.toFixed(1)}% (
-                            {new Intl.NumberFormat("en-US", {
-                              notation: "compact",
-                              maximumFractionDigits: 2,
-                            }).format(m.votes_a)}
-                            )
-                          </span>
-                          {aWon ? (
-                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-[#D61F69] uppercase">
-                              <Trophy className="h-3 w-3" /> Winner
-                            </span>
-                          ) : (
-                            <span className="mt-1.5 inline-flex rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-bold text-white/80 uppercase">
-                              Conquered
-                            </span>
-                          )}
-                        </div>
-
-                        <span className="text-[10px] font-black text-white/80">
-                          VS
-                        </span>
-
-                        {/* Side B */}
-                        <div className="flex flex-col items-end text-right">
-                          <div className="flex items-center gap-1.5 font-extrabold">
-                            <span className="truncate text-sm">
-                              {m.country_b_info.name}
-                            </span>
-                            <CountryFlag
-                              iso={m.country_b_info.id}
-                              name={m.country_b_info.name}
-                              size="sm"
-                            />
-                          </div>
-                          <span className="mt-1 text-[11px] font-bold text-white/90 tabular-nums">
-                            {pctB.toFixed(1)}% (
-                            {new Intl.NumberFormat("en-US", {
-                              notation: "compact",
-                              maximumFractionDigits: 2,
-                            }).format(m.votes_b)}
-                            )
-                          </span>
-                          {bWon ? (
-                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-[#D61F69] uppercase">
-                              <Trophy className="h-3 w-3" /> Winner
-                            </span>
-                          ) : (
-                            <span className="mt-1.5 inline-flex rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-bold text-white/80 uppercase">
-                              Conquered
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Final Percentage Split Bar */}
-                      <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-black/30">
-                        <div
-                          className={`h-full ${
-                            aWon ? "bg-white" : "bg-white/40"
+              ) : (
+                <>
+                  {/* Day 1 .. Day N Horizontally Scrollable Selector Tabs */}
+                  <div className="no-scrollbar mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto py-1">
+                    {pastDaysList.map((day) => {
+                      const active = day === selectedPastDay;
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() => setSelectedPastDay(day)}
+                          className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                            active
+                              ? "bg-[#FF2E7E] text-white shadow-sm ring-2 ring-pink-300"
+                              : "border border-pink-200 bg-pink-50 text-[#7A4D62] hover:bg-pink-100 hover:text-[#24111B]"
                           }`}
-                          style={{ width: `${pctA}%` }}
-                        />
-                        <div
-                          className={`h-full ${
-                            bWon ? "bg-white" : "bg-white/40"
-                          }`}
-                          style={{ width: `${pctB}%` }}
-                        />
+                        >
+                          Day {day}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Selected Day Summary Stats */}
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md">
+                      <div className="text-[11px] font-extrabold text-white/90 uppercase">
+                        Selected Round
+                      </div>
+                      <div className="mt-1 text-2xl font-black text-white">
+                        Day {selectedPastDay}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md">
+                      <div className="text-[11px] font-extrabold text-white/90 uppercase">
+                        Total Matches
+                      </div>
+                      <div className="mt-1 text-2xl font-black text-white">
+                        {selectedDayMatches.length}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 shadow-md">
+                      <div className="text-[11px] font-extrabold text-white/90 uppercase">
+                        Total Votes Cast
+                      </div>
+                      <div className="mt-1 text-2xl font-black text-white tabular-nums">
+                        {new Intl.NumberFormat("en-US").format(
+                          selectedDayTotalVotes
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Match Results Grid for Selected Day */}
+                  <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+                    {selectedDayMatches.map((m) => {
+                      const total = m.votes_a + m.votes_b;
+                      const pctA =
+                        total > 0
+                          ? Number(((m.votes_a / total) * 100).toFixed(1))
+                          : 50;
+                      const pctB = Number((100 - pctA).toFixed(1));
+                      const aWon = m.winner === m.country_a;
+                      const bWon = m.winner === m.country_b;
+
+                      return (
+                        <div
+                          key={m.id}
+                          className="rounded-2xl border-2 border-white bg-[#FF4D8D] p-4 text-white shadow-md"
+                        >
+                          <div className="flex items-center justify-between text-[11px] font-black uppercase">
+                            <span>Day {m.day_number}</span>
+                            <span className="rounded-full bg-black/25 px-2.5 py-0.5 tabular-nums">
+                              {new Intl.NumberFormat("en-US").format(total)}{" "}
+                              votes
+                            </span>
+                          </div>
+
+                          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                            {/* Side A */}
+                            <div className="flex flex-col items-start">
+                              <div className="flex items-center gap-1.5 font-extrabold">
+                                <CountryFlag
+                                  iso={m.country_a_info.id}
+                                  name={m.country_a_info.name}
+                                  size="sm"
+                                />
+                                <span className="truncate text-sm">
+                                  {m.country_a_info.name}
+                                </span>
+                              </div>
+                              <span className="mt-1 text-[11px] font-bold text-white/90 tabular-nums">
+                                {pctA.toFixed(1)}% (
+                                {new Intl.NumberFormat("en-US", {
+                                  notation: "compact",
+                                  maximumFractionDigits: 2,
+                                }).format(m.votes_a)}
+                                )
+                              </span>
+                              {aWon ? (
+                                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-[#D61F69] uppercase">
+                                  <Trophy className="h-3 w-3" /> Winner
+                                </span>
+                              ) : (
+                                <span className="mt-1.5 inline-flex rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-bold text-white/80 uppercase">
+                                  Conquered
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-[10px] font-black text-white/80">
+                              VS
+                            </span>
+
+                            {/* Side B */}
+                            <div className="flex flex-col items-end text-right">
+                              <div className="flex items-center gap-1.5 font-extrabold">
+                                <span className="truncate text-sm">
+                                  {m.country_b_info.name}
+                                </span>
+                                <CountryFlag
+                                  iso={m.country_b_info.id}
+                                  name={m.country_b_info.name}
+                                  size="sm"
+                                />
+                              </div>
+                              <span className="mt-1 text-[11px] font-bold text-white/90 tabular-nums">
+                                {pctB.toFixed(1)}% (
+                                {new Intl.NumberFormat("en-US", {
+                                  notation: "compact",
+                                  maximumFractionDigits: 2,
+                                }).format(m.votes_b)}
+                                )
+                              </span>
+                              {bWon ? (
+                                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-[#D61F69] uppercase">
+                                  <Trophy className="h-3 w-3" /> Winner
+                                </span>
+                              ) : (
+                                <span className="mt-1.5 inline-flex rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-bold text-white/80 uppercase">
+                                  Conquered
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Final Percentage Split Bar */}
+                          <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-black/30">
+                            <div
+                              className={`h-full ${
+                                aWon ? "bg-white" : "bg-white/40"
+                              }`}
+                              style={{ width: `${pctA}%` }}
+                            />
+                            <div
+                              className={`h-full ${
+                                bWon ? "bg-white" : "bg-white/40"
+                              }`}
+                              style={{ width: `${pctB}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

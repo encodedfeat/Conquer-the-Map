@@ -18,14 +18,18 @@ const esc = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
 const lines = [
   "-- =============================================================================",
-  "-- Conquer the Map — Complete Supabase Seed Data (Day 0 through Day 14 + Schedule)",
+  "-- Conquer the Map — Phase 1 Official Launch Seed (Fresh Day 1 + 14-Day Schedule)",
   "-- 1. Run supabase/schema.sql first in your Supabase SQL Editor.",
-  "-- 2. Run this file (supabase/seed.sql) to populate all countries, matches, and history.",
+  "-- 2. Run this file (supabase/seed.sql) to reset to a clean Day 1 Phase 1 launch.",
   "-- =============================================================================",
   "",
   "BEGIN;",
   "",
-  `-- 1. Insert all ${countries.length} countries (self-owned initially to satisfy FK constraints)`,
+  "-- 1. Clear any prior demo matches and history",
+  "DELETE FROM matches;",
+  "DELETE FROM daily_history;",
+  "",
+  `-- 2. Reset all ${countries.length} countries to alive & self-owned`,
   "INSERT INTO countries (id, name, flag_emoji, current_owner, status, color) VALUES",
   countries
     .map(
@@ -35,19 +39,9 @@ const lines = [
         )}, 'alive', ${esc(c.color)})`
     )
     .join(",\n"),
-  "ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, flag_emoji = EXCLUDED.flag_emoji, color = EXCLUDED.color;",
+  "ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, flag_emoji = EXCLUDED.flag_emoji, current_owner = EXCLUDED.id, status = 'alive', color = EXCLUDED.color;",
   "",
-  "-- 2. Apply Day 1..13 conquest ownership & eliminated statuses",
-  ...countries
-    .filter((c) => c.current_owner !== c.id || c.status !== "alive")
-    .map(
-      (c) =>
-        `UPDATE countries SET current_owner = ${esc(
-          c.current_owner
-        )}, status = ${esc(c.status)} WHERE id = ${esc(c.id)};`
-    ),
-  "",
-  `-- 3. Insert all ${matches.length} matches (Days 1..13 ended, Day 14 active, Days 15..16 upcoming)`,
+  `-- 3. Insert all ${matches.length} Phase 1 matches (Day 1 active, Days 2..14 upcoming)`,
   "INSERT INTO matches (id, day_number, country_a, country_b, is_featured, scheduled_date, status, votes_a, votes_b, winner) VALUES",
   matches
     .map(
@@ -63,7 +57,7 @@ const lines = [
     .join(",\n"),
   "ON CONFLICT (id) DO UPDATE SET day_number = EXCLUDED.day_number, status = EXCLUDED.status, votes_a = EXCLUDED.votes_a, votes_b = EXCLUDED.votes_b, winner = EXCLUDED.winner;",
   "",
-  `-- 4. Insert Day 0..13 daily_history snapshots (${dailyHistory.length} frames for Replay Timelapse)`,
+  "-- 4. Insert Day 0 Phase 1 Launch baseline snapshot",
   "INSERT INTO daily_history (day_number, conquered_map_state, summary_text, created_at) VALUES",
   dailyHistory
     .map(
@@ -81,5 +75,5 @@ const lines = [
 
 fs.writeFileSync("supabase/seed.sql", lines.join("\n"), "utf8");
 console.log(
-  `Generated supabase/seed.sql (${countries.length} countries, ${matches.length} matches, ${dailyHistory.length} history snapshots, ${fs.statSync("supabase/seed.sql").size} bytes)`
+  `Generated Phase 1 supabase/seed.sql (${countries.length} countries, ${matches.length} matches, ${dailyHistory.length} baseline snapshot)`
 );

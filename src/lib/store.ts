@@ -19,7 +19,7 @@ import type {
 
 const MAX_VOTES_PER_IP = 100;
 const BUDGET_TTL_SECONDS = 25 * 60 * 60; // 25 hours
-const DEMO_STATE_VERSION = 2;
+const DEMO_STATE_VERSION = 3;
 
 interface DemoState {
   version: number;

@@ -1,12 +1,16 @@
 -- =============================================================================
--- Conquer the Map — Complete Supabase Seed Data (Day 0 through Day 14 + Schedule)
+-- Conquer the Map — Phase 1 Official Launch Seed (Fresh Day 1 + 14-Day Schedule)
 -- 1. Run supabase/schema.sql first in your Supabase SQL Editor.
--- 2. Run this file (supabase/seed.sql) to populate all countries, matches, and history.
+-- 2. Run this file (supabase/seed.sql) to reset to a clean Day 1 Phase 1 launch.
 -- =============================================================================
 
 BEGIN;
 
--- 1. Insert all 172 countries (self-owned initially to satisfy FK constraints)
+-- 1. Clear any prior demo matches and history
+DELETE FROM matches;
+DELETE FROM daily_history;
+
+-- 2. Reset all 172 countries to alive & self-owned
 INSERT INTO countries (id, name, flag_emoji, current_owner, status, color) VALUES
   ('AF', 'Afghanistan', '🇦🇫', 'AF', 'alive', '#F48FB1'),
   ('AL', 'Albania', '🇦🇱', 'AL', 'alive', '#F06292'),
@@ -180,260 +184,71 @@ INSERT INTO countries (id, name, flag_emoji, current_owner, status, color) VALUE
   ('YE', 'Yemen', '🇾🇪', 'YE', 'alive', '#E88CA5'),
   ('ZM', 'Zambia', '🇿🇲', 'ZM', 'alive', '#F9B4C4'),
   ('ZW', 'Zimbabwe', '🇿🇼', 'ZW', 'alive', '#D96B8A')
-ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, flag_emoji = EXCLUDED.flag_emoji, color = EXCLUDED.color;
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, flag_emoji = EXCLUDED.flag_emoji, current_owner = EXCLUDED.id, status = 'alive', color = EXCLUDED.color;
 
--- 2. Apply Day 1..13 conquest ownership & eliminated statuses
-UPDATE countries SET current_owner = 'PK', status = 'eliminated' WHERE id = 'AF';
-UPDATE countries SET current_owner = 'GR', status = 'eliminated' WHERE id = 'AL';
-UPDATE countries SET current_owner = 'TR', status = 'eliminated' WHERE id = 'AM';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'AT';
-UPDATE countries SET current_owner = 'TR', status = 'eliminated' WHERE id = 'AZ';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'BS';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'BD';
-UPDATE countries SET current_owner = 'RU', status = 'eliminated' WHERE id = 'BY';
-UPDATE countries SET current_owner = 'FR', status = 'eliminated' WHERE id = 'BE';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'BZ';
-UPDATE countries SET current_owner = 'NG', status = 'eliminated' WHERE id = 'BJ';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'BT';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'BO';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'BW';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'BN';
-UPDATE countries SET current_owner = 'GR', status = 'eliminated' WHERE id = 'BG';
-UPDATE countries SET current_owner = 'KE', status = 'eliminated' WHERE id = 'BI';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'KH';
-UPDATE countries SET current_owner = 'AR', status = 'eliminated' WHERE id = 'CL';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'CO';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'CR';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'HR';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'CU';
-UPDATE countries SET current_owner = 'TR', status = 'eliminated' WHERE id = 'CY';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'CZ';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'DK';
-UPDATE countries SET current_owner = 'EG', status = 'eliminated' WHERE id = 'DJ';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'DO';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'EC';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'SV';
-UPDATE countries SET current_owner = 'EG', status = 'eliminated' WHERE id = 'ER';
-UPDATE countries SET current_owner = 'SE', status = 'eliminated' WHERE id = 'EE';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'SZ';
-UPDATE countries SET current_owner = 'AU', status = 'eliminated' WHERE id = 'FJ';
-UPDATE countries SET current_owner = 'SE', status = 'eliminated' WHERE id = 'FI';
-UPDATE countries SET current_owner = 'TR', status = 'eliminated' WHERE id = 'GE';
-UPDATE countries SET current_owner = 'NG', status = 'eliminated' WHERE id = 'GH';
-UPDATE countries SET current_owner = 'CA', status = 'eliminated' WHERE id = 'GL';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'GT';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'GY';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'HT';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'HN';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'HU';
-UPDATE countries SET current_owner = 'GB', status = 'eliminated' WHERE id = 'IS';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'ID';
-UPDATE countries SET current_owner = 'PK', status = 'eliminated' WHERE id = 'IR';
-UPDATE countries SET current_owner = 'TR', status = 'eliminated' WHERE id = 'IQ';
-UPDATE countries SET current_owner = 'GB', status = 'eliminated' WHERE id = 'IE';
-UPDATE countries SET current_owner = 'FR', status = 'eliminated' WHERE id = 'IT';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'JM';
-UPDATE countries SET current_owner = 'RU', status = 'eliminated' WHERE id = 'KZ';
-UPDATE countries SET current_owner = 'CN', status = 'eliminated' WHERE id = 'KP';
-UPDATE countries SET current_owner = 'SA', status = 'eliminated' WHERE id = 'KW';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'LA';
-UPDATE countries SET current_owner = 'SE', status = 'eliminated' WHERE id = 'LV';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'LS';
-UPDATE countries SET current_owner = 'EG', status = 'eliminated' WHERE id = 'LY';
-UPDATE countries SET current_owner = 'SE', status = 'eliminated' WHERE id = 'LT';
-UPDATE countries SET current_owner = 'FR', status = 'eliminated' WHERE id = 'LU';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'MW';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'MY';
-UPDATE countries SET current_owner = 'DZ', status = 'eliminated' WHERE id = 'ML';
-UPDATE countries SET current_owner = 'DZ', status = 'eliminated' WHERE id = 'MR';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'MX';
-UPDATE countries SET current_owner = 'CN', status = 'eliminated' WHERE id = 'MN';
-UPDATE countries SET current_owner = 'DZ', status = 'eliminated' WHERE id = 'MA';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'MZ';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'MM';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'NA';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'NP';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'NL';
-UPDATE countries SET current_owner = 'AU', status = 'eliminated' WHERE id = 'NC';
-UPDATE countries SET current_owner = 'AU', status = 'eliminated' WHERE id = 'NZ';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'NI';
-UPDATE countries SET current_owner = 'GR', status = 'eliminated' WHERE id = 'MK';
-UPDATE countries SET current_owner = 'GB', status = 'eliminated' WHERE id = 'NO';
-UPDATE countries SET current_owner = 'SA', status = 'eliminated' WHERE id = 'OM';
-UPDATE countries SET current_owner = 'US', status = 'eliminated' WHERE id = 'PA';
-UPDATE countries SET current_owner = 'AU', status = 'eliminated' WHERE id = 'PG';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'PY';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'PE';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'PH';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'PL';
-UPDATE countries SET current_owner = 'FR', status = 'eliminated' WHERE id = 'PT';
-UPDATE countries SET current_owner = 'SA', status = 'eliminated' WHERE id = 'QA';
-UPDATE countries SET current_owner = 'KE', status = 'eliminated' WHERE id = 'RW';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'SK';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'SI';
-UPDATE countries SET current_owner = 'EG', status = 'eliminated' WHERE id = 'SS';
-UPDATE countries SET current_owner = 'FR', status = 'eliminated' WHERE id = 'ES';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'LK';
-UPDATE countries SET current_owner = 'EG', status = 'eliminated' WHERE id = 'SD';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'SR';
-UPDATE countries SET current_owner = 'DE', status = 'eliminated' WHERE id = 'CH';
-UPDATE countries SET current_owner = 'TR', status = 'eliminated' WHERE id = 'SY';
-UPDATE countries SET current_owner = 'JP', status = 'eliminated' WHERE id = 'TW';
-UPDATE countries SET current_owner = 'KE', status = 'eliminated' WHERE id = 'TZ';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'TH';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'TL';
-UPDATE countries SET current_owner = 'NG', status = 'eliminated' WHERE id = 'TG';
-UPDATE countries SET current_owner = 'DZ', status = 'eliminated' WHERE id = 'TN';
-UPDATE countries SET current_owner = 'KE', status = 'eliminated' WHERE id = 'UG';
-UPDATE countries SET current_owner = 'SA', status = 'eliminated' WHERE id = 'AE';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'UY';
-UPDATE countries SET current_owner = 'BR', status = 'eliminated' WHERE id = 'VE';
-UPDATE countries SET current_owner = 'IN', status = 'eliminated' WHERE id = 'VN';
-UPDATE countries SET current_owner = 'DZ', status = 'eliminated' WHERE id = 'EH';
-UPDATE countries SET current_owner = 'SA', status = 'eliminated' WHERE id = 'YE';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'ZM';
-UPDATE countries SET current_owner = 'ZA', status = 'eliminated' WHERE id = 'ZW';
-
--- 3. Insert all 120 matches (Days 1..13 ended, Day 14 active, Days 15..16 upcoming)
+-- 3. Insert all 56 Phase 1 matches (Day 1 active, Days 2..14 upcoming)
 INSERT INTO matches (id, day_number, country_a, country_b, is_featured, scheduled_date, status, votes_a, votes_b, winner) VALUES
-  ('day1-in-np', 1, 'NP', 'IN', true, '2026-12-11', 'ended', 3155689, 3704505, 'IN'),
-  ('day1-in-bt', 1, 'IN', 'BT', false, '2026-12-11', 'ended', 4068443, 2003860, 'IN'),
-  ('day1-us-mx', 1, 'MX', 'US', false, '2026-12-11', 'ended', 677114, 861782, 'US'),
-  ('day1-br-uy', 1, 'BR', 'UY', false, '2026-12-11', 'ended', 4058920, 3189152, 'BR'),
-  ('day1-gb-ie', 1, 'IE', 'GB', false, '2026-12-11', 'ended', 2077162, 3389054, 'GB'),
-  ('day1-fr-be', 1, 'FR', 'BE', false, '2026-12-11', 'ended', 1337413, 819705, 'FR'),
-  ('day1-au-nz', 1, 'NZ', 'AU', false, '2026-12-11', 'ended', 850749, 1512443, 'AU'),
-  ('day2-in-lk', 2, 'IN', 'LK', true, '2026-12-12', 'ended', 3216089, 2056188, 'IN'),
-  ('day2-in-bd', 2, 'BD', 'IN', false, '2026-12-12', 'ended', 1973130, 2511256, 'IN'),
-  ('day2-br-py', 2, 'BR', 'PY', false, '2026-12-12', 'ended', 4384671, 2063375, 'BR'),
-  ('day2-ar-cl', 2, 'CL', 'AR', false, '2026-12-12', 'ended', 1004463, 2134485, 'AR'),
-  ('day2-de-at', 2, 'DE', 'AT', false, '2026-12-12', 'ended', 2055687, 1058991, 'DE'),
-  ('day2-de-ch', 2, 'CH', 'DE', false, '2026-12-12', 'ended', 907447, 1419340, 'DE'),
-  ('day2-tr-cy', 2, 'TR', 'CY', false, '2026-12-12', 'ended', 5199617, 2678591, 'TR'),
-  ('day3-us-cu', 3, 'CU', 'US', true, '2026-12-13', 'ended', 2560761, 4178083, 'US'),
-  ('day3-us-gt', 3, 'US', 'GT', false, '2026-12-13', 'ended', 3392043, 2558910, 'US'),
-  ('day3-us-hn', 3, 'HN', 'US', false, '2026-12-13', 'ended', 2478270, 2684792, 'US'),
-  ('day3-ca-gl', 3, 'CA', 'GL', false, '2026-12-13', 'ended', 4285739, 2307706, 'CA'),
-  ('day3-fr-lu', 3, 'LU', 'FR', false, '2026-12-13', 'ended', 2430595, 4138580, 'FR'),
-  ('day3-fr-es', 3, 'FR', 'ES', false, '2026-12-13', 'ended', 3353145, 2428139, 'FR'),
-  ('day3-eg-sd', 3, 'SD', 'EG', false, '2026-12-13', 'ended', 1038318, 1433868, 'EG'),
-  ('day4-in-mm', 4, 'IN', 'MM', true, '2026-12-14', 'ended', 1194973, 901470, 'IN'),
-  ('day4-in-th', 4, 'TH', 'IN', false, '2026-12-14', 'ended', 628105, 680447, 'IN'),
-  ('day4-br-bo', 4, 'BR', 'BO', false, '2026-12-14', 'ended', 2094216, 1177996, 'BR'),
-  ('day4-br-pe', 4, 'PE', 'BR', false, '2026-12-14', 'ended', 1018572, 1465749, 'BR'),
-  ('day4-gb-is', 4, 'GB', 'IS', false, '2026-12-14', 'ended', 4876602, 2625863, 'GB'),
-  ('day4-gb-no', 4, 'NO', 'GB', false, '2026-12-14', 'ended', 2685830, 4028744, 'GB'),
-  ('day4-jp-tw', 4, 'JP', 'TW', false, '2026-12-14', 'ended', 3880376, 2809928, 'JP'),
-  ('day5-us-ni', 5, 'NI', 'US', true, '2026-12-15', 'ended', 1496464, 2066546, 'US'),
-  ('day5-us-cr', 5, 'US', 'CR', false, '2026-12-15', 'ended', 1470813, 1304306, 'US'),
-  ('day5-us-pa', 5, 'PA', 'US', false, '2026-12-15', 'ended', 675658, 1311570, 'US'),
-  ('day5-fr-pt', 5, 'FR', 'PT', false, '2026-12-15', 'ended', 2675988, 1505244, 'FR'),
-  ('day5-fr-it', 5, 'IT', 'FR', false, '2026-12-15', 'ended', 1391270, 2002071, 'FR'),
-  ('day5-tr-sy', 5, 'TR', 'SY', false, '2026-12-15', 'ended', 2185315, 1717033, 'TR'),
-  ('day5-tr-ge', 5, 'GE', 'TR', false, '2026-12-15', 'ended', 965482, 2148975, 'TR'),
-  ('day6-in-la', 6, 'IN', 'LA', true, '2026-12-16', 'ended', 3031923, 2688686, 'IN'),
-  ('day6-in-kh', 6, 'KH', 'IN', false, '2026-12-16', 'ended', 1677124, 3255594, 'IN'),
-  ('day6-in-vn', 6, 'IN', 'VN', false, '2026-12-16', 'ended', 2528344, 1616483, 'IN'),
-  ('day6-br-co', 6, 'CO', 'BR', false, '2026-12-16', 'ended', 2748819, 3359668, 'BR'),
-  ('day6-br-ec', 6, 'BR', 'EC', false, '2026-12-16', 'ended', 3618005, 1702591, 'BR'),
-  ('day6-dz-tn', 6, 'TN', 'DZ', false, '2026-12-16', 'ended', 1304306, 1470813, 'DZ'),
-  ('day6-dz-ma', 6, 'DZ', 'MA', false, '2026-12-16', 'ended', 1311570, 675658, 'DZ'),
-  ('day7-au-pg', 7, 'PG', 'AU', true, '2026-12-17', 'ended', 1570693, 2792343, 'AU'),
-  ('day7-au-fj', 7, 'AU', 'FJ', false, '2026-12-17', 'ended', 2109336, 1465809, 'AU'),
-  ('day7-au-nc', 7, 'NC', 'AU', false, '2026-12-17', 'ended', 1282137, 1505117, 'AU'),
-  ('day7-de-nl', 7, 'DE', 'NL', false, '2026-12-17', 'ended', 1436752, 1326232, 'DE'),
-  ('day7-de-dk', 7, 'DK', 'DE', false, '2026-12-17', 'ended', 691283, 1283810, 'DE'),
-  ('day7-de-cz', 7, 'DE', 'CZ', false, '2026-12-17', 'ended', 4792321, 3194881, 'DE'),
-  ('day7-eg-ly', 7, 'LY', 'EG', false, '2026-12-17', 'ended', 934566, 1985952, 'EG'),
-  ('day8-in-my', 8, 'IN', 'MY', true, '2026-12-18', 'ended', 1704999, 839776, 'IN'),
-  ('day8-in-id', 8, 'ID', 'IN', false, '2026-12-18', 'ended', 667616, 1089268, 'IN'),
-  ('day8-br-ve', 8, 'BR', 'VE', false, '2026-12-18', 'ended', 2083505, 1637039, 'BR'),
-  ('day8-br-gy', 8, 'GY', 'BR', false, '2026-12-18', 'ended', 909122, 2023531, 'BR'),
-  ('day8-br-sr', 8, 'BR', 'SR', false, '2026-12-18', 'ended', 1372648, 772114, 'BR'),
-  ('day8-gr-al', 8, 'AL', 'GR', false, '2026-12-18', 'ended', 3438195, 3724711, 'GR'),
-  ('day8-gr-mk', 8, 'GR', 'MK', false, '2026-12-18', 'ended', 4143760, 2231255, 'GR'),
-  ('day8-gr-bg', 8, 'BG', 'GR', false, '2026-12-18', 'ended', 2234850, 3352274, 'GR'),
-  ('day9-cn-mn', 9, 'MN', 'CN', true, '2026-12-19', 'ended', 1993477, 4236139, 'CN'),
-  ('day9-cn-kp', 9, 'CN', 'KP', false, '2026-12-19', 'ended', 3428287, 2013438, 'CN'),
-  ('day9-ru-by', 9, 'BY', 'RU', false, '2026-12-19', 'ended', 752373, 919566, 'RU'),
-  ('day9-ru-kz', 9, 'RU', 'KZ', false, '2026-12-19', 'ended', 5225153, 2458895, 'RU'),
-  ('day9-za-na', 9, 'NA', 'ZA', false, '2026-12-19', 'ended', 2732983, 3932830, 'ZA'),
-  ('day9-za-bw', 9, 'ZA', 'BW', false, '2026-12-19', 'ended', 3174078, 2703844, 'ZA'),
-  ('day9-za-zw', 9, 'ZW', 'ZA', false, '2026-12-19', 'ended', 1679710, 3410321, 'ZA'),
-  ('day10-pk-af', 10, 'PK', 'AF', true, '2026-12-20', 'ended', 2187130, 1230260, 'PK'),
-  ('day10-pk-ir', 10, 'IR', 'PK', false, '2026-12-20', 'ended', 1078095, 1551404, 'PK'),
-  ('day10-tr-iq', 10, 'TR', 'IQ', false, '2026-12-20', 'ended', 2665747, 2460689, 'TR'),
-  ('day10-tr-am', 10, 'AM', 'TR', false, '2026-12-20', 'ended', 1518491, 2820054, 'TR'),
-  ('day10-tr-az', 10, 'TR', 'AZ', false, '2026-12-20', 'ended', 2130392, 1420262, 'TR'),
-  ('day10-ng-gh', 10, 'GH', 'NG', false, '2026-12-20', 'ended', 407722, 827799, 'NG'),
-  ('day10-ng-bj', 10, 'NG', 'BJ', false, '2026-12-20', 'ended', 4493531, 2754099, 'NG'),
-  ('day10-ng-tg', 10, 'TG', 'NG', false, '2026-12-20', 'ended', 2777688, 3682051, 'NG'),
-  ('day11-us-bs', 11, 'BS', 'US', true, '2026-12-21', 'ended', 2748783, 4886725, 'US'),
-  ('day11-us-jm', 11, 'US', 'JM', false, '2026-12-21', 'ended', 4040094, 2807523, 'US'),
-  ('day11-us-ht', 11, 'HT', 'US', false, '2026-12-21', 'ended', 2787474, 3272252, 'US'),
-  ('day11-us-do', 11, 'US', 'DO', false, '2026-12-21', 'ended', 3532129, 1739706, 'US'),
-  ('day11-us-bz', 11, 'BZ', 'US', false, '2026-12-21', 'ended', 1703899, 2780045, 'US'),
-  ('day11-us-sv', 11, 'US', 'SV', false, '2026-12-21', 'ended', 2106750, 1589303, 'US'),
-  ('day11-sa-ye', 11, 'YE', 'SA', false, '2026-12-21', 'ended', 1772984, 2892764, 'SA'),
-  ('day11-sa-om', 11, 'SA', 'OM', false, '2026-12-21', 'ended', 2210378, 1667479, 'SA'),
-  ('day11-sa-ae', 11, 'AE', 'SA', false, '2026-12-21', 'ended', 1483184, 1606782, 'SA'),
-  ('day11-sa-qa', 11, 'SA', 'QA', false, '2026-12-21', 'ended', 1496349, 805726, 'SA'),
-  ('day11-sa-kw', 11, 'KW', 'SA', false, '2026-12-21', 'ended', 605674, 908510, 'SA'),
-  ('day12-de-pl', 12, 'DE', 'PL', true, '2026-12-22', 'ended', 2631468, 1355604, 'DE'),
-  ('day12-de-sk', 12, 'SK', 'DE', false, '2026-12-22', 'ended', 1247681, 1951500, 'DE'),
-  ('day12-de-hu', 12, 'DE', 'HU', false, '2026-12-22', 'ended', 1350322, 1060968, 'DE'),
-  ('day12-de-si', 12, 'SI', 'DE', false, '2026-12-22', 'ended', 503254, 1120145, 'DE'),
-  ('day12-de-hr', 12, 'DE', 'HR', false, '2026-12-22', 'ended', 4886725, 2748783, 'DE'),
-  ('day12-eg-ss', 12, 'SS', 'EG', false, '2026-12-22', 'ended', 1181659, 1387165, 'EG'),
-  ('day12-eg-er', 12, 'EG', 'ER', false, '2026-12-22', 'ended', 1193225, 587708, 'EG'),
-  ('day12-eg-dj', 12, 'DJ', 'EG', false, '2026-12-22', 'ended', 2961356, 4831686, 'EG'),
-  ('day12-dz-eh', 12, 'DZ', 'EH', false, '2026-12-22', 'ended', 2780045, 1703899, 'DZ'),
-  ('day12-dz-mr', 12, 'MR', 'DZ', false, '2026-12-22', 'ended', 1589303, 2106750, 'DZ'),
-  ('day12-dz-ml', 12, 'DZ', 'ML', false, '2026-12-22', 'ended', 1512244, 1395918, 'DZ'),
-  ('day13-in-ph', 13, 'PH', 'IN', true, '2026-12-23', 'ended', 477765, 927425, 'IN'),
-  ('day13-in-bn', 13, 'IN', 'BN', false, '2026-12-23', 'ended', 4524552, 2892747, 'IN'),
-  ('day13-in-tl', 13, 'TL', 'IN', false, '2026-12-23', 'ended', 2916940, 3712468, 'IN'),
-  ('day13-za-ls', 13, 'ZA', 'LS', false, '2026-12-23', 'ended', 4425140, 3476896, 'ZA'),
-  ('day13-za-sz', 13, 'SZ', 'ZA', false, '2026-12-23', 'ended', 2205385, 4908760, 'ZA'),
-  ('day13-za-mz', 13, 'ZA', 'MZ', false, '2026-12-23', 'ended', 4048803, 2277451, 'ZA'),
-  ('day13-za-zm', 13, 'ZM', 'ZA', false, '2026-12-23', 'ended', 2270729, 3267634, 'ZA'),
-  ('day13-za-mw', 13, 'ZA', 'MW', false, '2026-12-23', 'ended', 2565255, 2185217, 'ZA'),
-  ('day13-ke-ug', 13, 'UG', 'KE', false, '2026-12-23', 'ended', 3333348, 3611128, 'KE'),
-  ('day13-ke-tz', 13, 'KE', 'TZ', false, '2026-12-23', 'ended', 4001780, 2154805, 'KE'),
-  ('day13-ke-rw', 13, 'RW', 'KE', false, '2026-12-23', 'ended', 2147478, 3221216, 'KE'),
-  ('day13-ke-bi', 13, 'KE', 'BI', false, '2026-12-23', 'ended', 2519442, 2061361, 'KE'),
-  ('day13-se-fi', 13, 'FI', 'SE', false, '2026-12-23', 'ended', 1282524, 2280044, 'SE'),
-  ('day13-se-ee', 13, 'SE', 'EE', false, '2026-12-23', 'ended', 1637059, 1137618, 'SE'),
-  ('day13-se-lv', 13, 'LV', 'SE', false, '2026-12-23', 'ended', 913922, 1072864, 'SE'),
-  ('day13-se-lt', 13, 'SE', 'LT', false, '2026-12-23', 'ended', 5359260, 2639635, 'SE'),
-  ('day14-in-pk', 14, 'IN', 'PK', true, '2026-12-24', 'active', 12410230, 10489120, NULL),
-  ('day14-br-ar', 14, 'BR', 'AR', false, '2026-12-24', 'active', 4820410, 4449600, NULL),
-  ('day14-gb-fr', 14, 'GB', 'FR', false, '2026-12-24', 'active', 3615900, 3763480, NULL),
-  ('day14-gr-tr', 14, 'GR', 'TR', false, '2026-12-24', 'active', 2310800, 3102540, NULL),
-  ('day15-us-ca', 15, 'US', 'CA', true, '2026-12-25', 'upcoming', 0, 0, NULL),
-  ('day15-jp-kr', 15, 'JP', 'KR', false, '2026-12-25', 'upcoming', 0, 0, NULL),
-  ('day15-eg-dz', 15, 'EG', 'DZ', false, '2026-12-25', 'upcoming', 0, 0, NULL),
-  ('day16-de-se', 16, 'DE', 'SE', true, '2026-12-26', 'upcoming', 0, 0, NULL),
-  ('day16-za-ng', 16, 'ZA', 'NG', false, '2026-12-26', 'upcoming', 0, 0, NULL),
-  ('day16-cn-au', 16, 'CN', 'AU', false, '2026-12-26', 'upcoming', 0, 0, NULL)
+  ('p1-day1-is-lu', 1, 'IS', 'LU', true, '2026-12-24', 'active', 0, 0, NULL),
+  ('p1-day1-bt-np', 1, 'BT', 'NP', false, '2026-12-24', 'active', 0, 0, NULL),
+  ('p1-day1-fj-vu', 1, 'FJ', 'VU', false, '2026-12-24', 'active', 0, 0, NULL),
+  ('p1-day1-bz-gy', 1, 'BZ', 'GY', false, '2026-12-24', 'active', 0, 0, NULL),
+  ('p1-day2-ee-lv', 2, 'EE', 'LV', true, '2026-12-25', 'upcoming', 0, 0, NULL),
+  ('p1-day2-cr-pa', 2, 'CR', 'PA', false, '2026-12-25', 'upcoming', 0, 0, NULL),
+  ('p1-day2-bw-na', 2, 'BW', 'NA', false, '2026-12-25', 'upcoming', 0, 0, NULL),
+  ('p1-day2-cy-me', 2, 'CY', 'ME', false, '2026-12-25', 'upcoming', 0, 0, NULL),
+  ('p1-day3-in-pk', 3, 'IN', 'PK', true, '2026-12-26', 'upcoming', 0, 0, NULL),
+  ('p1-day3-al-mk', 3, 'AL', 'MK', false, '2026-12-26', 'upcoming', 0, 0, NULL),
+  ('p1-day3-la-kh', 3, 'LA', 'KH', false, '2026-12-26', 'upcoming', 0, 0, NULL),
+  ('p1-day3-sr-tt', 3, 'SR', 'TT', false, '2026-12-26', 'upcoming', 0, 0, NULL),
+  ('p1-day4-br-ar', 4, 'BR', 'AR', true, '2026-12-27', 'upcoming', 0, 0, NULL),
+  ('p1-day4-ge-am', 4, 'GE', 'AM', false, '2026-12-27', 'upcoming', 0, 0, NULL),
+  ('p1-day4-sv-hn', 4, 'SV', 'HN', false, '2026-12-27', 'upcoming', 0, 0, NULL),
+  ('p1-day4-gm-gw', 4, 'GM', 'GW', false, '2026-12-27', 'upcoming', 0, 0, NULL),
+  ('p1-day5-us-ca', 5, 'US', 'CA', true, '2026-12-28', 'upcoming', 0, 0, NULL),
+  ('p1-day5-lt-md', 5, 'LT', 'MD', false, '2026-12-28', 'upcoming', 0, 0, NULL),
+  ('p1-day5-bn-tl', 5, 'BN', 'TL', false, '2026-12-28', 'upcoming', 0, 0, NULL),
+  ('p1-day5-dj-er', 5, 'DJ', 'ER', false, '2026-12-28', 'upcoming', 0, 0, NULL),
+  ('p1-day6-gb-fr', 6, 'GB', 'FR', true, '2026-12-29', 'upcoming', 0, 0, NULL),
+  ('p1-day6-si-hr', 6, 'SI', 'HR', false, '2026-12-29', 'upcoming', 0, 0, NULL),
+  ('p1-day6-py-uy', 6, 'PY', 'UY', false, '2026-12-29', 'upcoming', 0, 0, NULL),
+  ('p1-day6-ls-sz', 6, 'LS', 'SZ', false, '2026-12-29', 'upcoming', 0, 0, NULL),
+  ('p1-day7-jp-kr', 7, 'JP', 'KR', true, '2026-12-30', 'upcoming', 0, 0, NULL),
+  ('p1-day7-om-qa', 7, 'OM', 'QA', false, '2026-12-30', 'upcoming', 0, 0, NULL),
+  ('p1-day7-ni-gt', 7, 'NI', 'GT', false, '2026-12-30', 'upcoming', 0, 0, NULL),
+  ('p1-day7-bj-tg', 7, 'BJ', 'TG', false, '2026-12-30', 'upcoming', 0, 0, NULL),
+  ('p1-day8-de-it', 8, 'DE', 'IT', true, '2026-12-31', 'upcoming', 0, 0, NULL),
+  ('p1-day8-sk-hu', 8, 'SK', 'HU', false, '2026-12-31', 'upcoming', 0, 0, NULL),
+  ('p1-day8-kg-tj', 8, 'KG', 'TJ', false, '2026-12-31', 'upcoming', 0, 0, NULL),
+  ('p1-day8-rw-bi', 8, 'RW', 'BI', false, '2026-12-31', 'upcoming', 0, 0, NULL),
+  ('p1-day9-es-pt', 9, 'ES', 'PT', true, '2027-01-01', 'upcoming', 0, 0, NULL),
+  ('p1-day9-jo-lb', 9, 'JO', 'LB', false, '2027-01-01', 'upcoming', 0, 0, NULL),
+  ('p1-day9-jm-bs', 9, 'JM', 'BS', false, '2027-01-01', 'upcoming', 0, 0, NULL),
+  ('p1-day9-sl-lr', 9, 'SL', 'LR', false, '2027-01-01', 'upcoming', 0, 0, NULL),
+  ('p1-day10-tr-gr', 10, 'TR', 'GR', true, '2027-01-02', 'upcoming', 0, 0, NULL),
+  ('p1-day10-az-tm', 10, 'AZ', 'TM', false, '2027-01-02', 'upcoming', 0, 0, NULL),
+  ('p1-day10-bo-ec', 10, 'BO', 'EC', false, '2027-01-02', 'upcoming', 0, 0, NULL),
+  ('p1-day10-ga-gq', 10, 'GA', 'GQ', false, '2027-01-02', 'upcoming', 0, 0, NULL),
+  ('p1-day11-cn-au', 11, 'CN', 'AU', true, '2027-01-03', 'upcoming', 0, 0, NULL),
+  ('p1-day11-ba-rs', 11, 'BA', 'RS', false, '2027-01-03', 'upcoming', 0, 0, NULL),
+  ('p1-day11-mn-kz', 11, 'MN', 'KZ', false, '2027-01-03', 'upcoming', 0, 0, NULL),
+  ('p1-day11-mw-zm', 11, 'MW', 'ZM', false, '2027-01-03', 'upcoming', 0, 0, NULL),
+  ('p1-day12-eg-ma', 12, 'EG', 'MA', true, '2027-01-04', 'upcoming', 0, 0, NULL),
+  ('p1-day12-bg-ro', 12, 'BG', 'RO', false, '2027-01-04', 'upcoming', 0, 0, NULL),
+  ('p1-day12-kw-ae', 12, 'KW', 'AE', false, '2027-01-04', 'upcoming', 0, 0, NULL),
+  ('p1-day12-sn-mr', 12, 'SN', 'MR', false, '2027-01-04', 'upcoming', 0, 0, NULL),
+  ('p1-day13-mx-co', 13, 'MX', 'CO', true, '2027-01-05', 'upcoming', 0, 0, NULL),
+  ('p1-day13-at-ch', 13, 'AT', 'CH', false, '2027-01-05', 'upcoming', 0, 0, NULL),
+  ('p1-day13-lk-bd', 13, 'LK', 'BD', false, '2027-01-05', 'upcoming', 0, 0, NULL),
+  ('p1-day13-ug-tz', 13, 'UG', 'TZ', false, '2027-01-05', 'upcoming', 0, 0, NULL),
+  ('p1-day14-za-ng', 14, 'ZA', 'NG', true, '2027-01-06', 'upcoming', 0, 0, NULL),
+  ('p1-day14-be-nl', 14, 'BE', 'NL', false, '2027-01-06', 'upcoming', 0, 0, NULL),
+  ('p1-day14-no-se', 14, 'NO', 'SE', false, '2027-01-06', 'upcoming', 0, 0, NULL),
+  ('p1-day14-ke-et', 14, 'KE', 'ET', false, '2027-01-06', 'upcoming', 0, 0, NULL)
 ON CONFLICT (id) DO UPDATE SET day_number = EXCLUDED.day_number, status = EXCLUDED.status, votes_a = EXCLUDED.votes_a, votes_b = EXCLUDED.votes_b, winner = EXCLUDED.winner;
 
--- 4. Insert Day 0..13 daily_history snapshots (14 frames for Replay Timelapse)
+-- 4. Insert Day 0 Phase 1 Launch baseline snapshot
 INSERT INTO daily_history (day_number, conquered_map_state, summary_text, created_at) VALUES
-  (0, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"AT","AZ":"AZ","BS":"BS","BD":"BD","BY":"BY","BE":"BE","BZ":"BZ","BJ":"BJ","BT":"BT","BO":"BO","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"CL","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"CR","CI":"CI","HR":"HR","CU":"CU","CY":"CY","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"GE","DE":"DE","GH":"GH","GR":"GR","GL":"GL","GT":"GT","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"HN","HU":"HU","IS":"IS","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"IE","IL":"IL","IT":"IT","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"LU","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"MX","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"MM","NA":"NA","NP":"NP","NL":"NL","NC":"NC","NZ":"NZ","NI":"NI","NE":"NE","NG":"NG","MK":"MK","NO":"NO","OM":"OM","PK":"PK","PS":"PS","PA":"PA","PG":"PG","PY":"PY","PE":"PE","PH":"PH","PL":"PL","PT":"PT","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"ES","LK":"LK","SD":"SD","SR":"SR","SE":"SE","CH":"CH","SY":"SY","TW":"TW","TJ":"TJ","TZ":"TZ","TH":"TH","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"UY","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 0: Tournament begins — every sovereign nation stands alone.', '2026-12-10T13:14:17.886Z'::timestamptz),
-  (1, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"AT","AZ":"AZ","BS":"BS","BD":"BD","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BO","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"CL","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"CR","CI":"CI","HR":"HR","CU":"CU","CY":"CY","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"GE","DE":"DE","GH":"GH","GR":"GR","GL":"GL","GT":"GT","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"HN","HU":"HU","IS":"IS","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"IT","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"LU","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"MM","NA":"NA","NP":"IN","NL":"NL","NC":"NC","NZ":"AU","NI":"NI","NE":"NE","NG":"NG","MK":"MK","NO":"NO","OM":"OM","PK":"PK","PS":"PS","PA":"PA","PG":"PG","PY":"PY","PE":"PE","PH":"PH","PL":"PL","PT":"PT","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"ES","LK":"LK","SD":"SD","SR":"SR","SE":"SE","CH":"CH","SY":"SY","TW":"TW","TJ":"TJ","TZ":"TZ","TH":"TH","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 1: Opening salvos! India, USA, Brazil, UK, France, and Australia claim first neighbors.', '2026-12-12T13:14:17.886Z'::timestamptz),
-  (2, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BO","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"CR","CI":"CI","HR":"HR","CU":"CU","CY":"TR","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"GE","DE":"DE","GH":"GH","GR":"GR","GL":"GL","GT":"GT","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"HN","HU":"HU","IS":"IS","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"IT","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"LU","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"MM","NA":"NA","NP":"IN","NL":"NL","NC":"NC","NZ":"AU","NI":"NI","NE":"NE","NG":"NG","MK":"MK","NO":"NO","OM":"OM","PK":"PK","PS":"PS","PA":"PA","PG":"PG","PY":"BR","PE":"PE","PH":"PH","PL":"PL","PT":"PT","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"ES","LK":"IN","SD":"SD","SR":"SR","SE":"SE","CH":"DE","SY":"SY","TW":"TW","TJ":"TJ","TZ":"TZ","TH":"TH","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 2: Indian Empire expands across South Asia; Germany unifies the Alpine corridor.', '2026-12-13T13:14:17.886Z'::timestamptz),
-  (3, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BO","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"CR","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"GE","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"US","HU":"HU","IS":"IS","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"IT","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"MM","NA":"NA","NP":"IN","NL":"NL","NC":"NC","NZ":"AU","NI":"NI","NE":"NE","NG":"NG","MK":"MK","NO":"NO","OM":"OM","PK":"PK","PS":"PS","PA":"PA","PG":"PG","PY":"BR","PE":"PE","PH":"PH","PL":"PL","PT":"PT","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"SR","SE":"SE","CH":"DE","SY":"SY","TW":"TW","TJ":"TJ","TZ":"TZ","TH":"TH","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 3: USA pushes into Central America while France conquers Iberia.', '2026-12-14T13:14:17.886Z'::timestamptz),
-  (4, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BR","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"CR","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"GE","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"IT","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"IN","NA":"NA","NP":"IN","NL":"NL","NC":"NC","NZ":"AU","NI":"NI","NE":"NE","NG":"NG","MK":"MK","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"PA","PG":"PG","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"PT","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"SR","SE":"SE","CH":"DE","SY":"SY","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 4: India reaches Southeast Asia; Brazil sweeps the Andes; UK takes the North Sea.', '2026-12-15T13:14:17.886Z'::timestamptz),
-  (5, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BR","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"FR","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"IN","NA":"NA","NP":"IN","NL":"NL","NC":"NC","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"MK","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"US","PG":"PG","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"SR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 5: France dominates Western Europe; Turkey expands across the Levant.', '2026-12-16T13:14:17.886Z'::timestamptz),
-  (6, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BR","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"BR","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"FR","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"NA","NP":"IN","NL":"NL","NC":"NC","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"MK","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"US","PG":"PG","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"SR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"TG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"IN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 6: Indian Empire sweeps Indochina; Algeria rises as the Maghreb superpower.', '2026-12-17T13:14:17.886Z'::timestamptz),
-  (7, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BR","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"DJ","DO":"DO","EC":"BR","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"AU","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"FR","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"EG","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"NA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"MK","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"SR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"TG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"VE","VN":"IN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 7: Australian Empire unifies Oceania; Egypt captures Libya.', '2026-12-18T13:14:17.886Z'::timestamptz),
-  (8, '{"AF":"AF","AL":"GR","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"BY","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BR","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"GR","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"DJ","DO":"DO","EC":"BR","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"AU","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"BR","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"IN","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"FR","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"EG","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"IN","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"MN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"NA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"GR","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"BR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"TG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"BR","VN":"IN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Day 8: India crosses into Maritime Southeast Asia; Greece consolidates the Balkans.', '2026-12-19T13:14:17.886Z'::timestamptz),
-  (9, '{"AF":"AF","AL":"GR","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"DE","AZ":"AZ","BS":"BS","BD":"IN","BY":"RU","BE":"FR","BZ":"BZ","BJ":"BJ","BT":"IN","BO":"BR","BA":"BA","BW":"ZA","BR":"BR","BN":"BN","BG":"GR","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"DJ","DO":"DO","EC":"BR","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"AU","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"GH","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"BR","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"IN","IR":"IR","IQ":"IQ","IE":"GB","IL":"IL","IT":"FR","JM":"JM","JP":"JP","JO":"JO","KZ":"RU","KE":"KE","KP":"CN","KR":"KR","KW":"KW","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"EG","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"IN","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"CN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"ZA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"GR","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"BR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"TG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"BR","VN":"IN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZA"}'::jsonb, 'Day 9: Eurasian giants stir as China, Russia, and South Africa expand rapidly.', '2026-12-20T13:14:17.886Z'::timestamptz),
-  (10, '{"AF":"PK","AL":"GR","DZ":"DZ","AO":"AO","AR":"AR","AM":"TR","AU":"AU","AT":"DE","AZ":"TR","BS":"BS","BD":"IN","BY":"RU","BE":"FR","BZ":"BZ","BJ":"NG","BT":"IN","BO":"BR","BA":"BA","BW":"ZA","BR":"BR","BN":"BN","BG":"GR","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"DJ","DO":"DO","EC":"BR","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"AU","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"NG","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"BR","HT":"HT","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"IN","IR":"PK","IQ":"TR","IE":"GB","IL":"IL","IT":"FR","JM":"JM","JP":"JP","JO":"JO","KZ":"RU","KE":"KE","KP":"CN","KR":"KR","KW":"KW","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"EG","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"IN","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"CN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"ZA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"GR","NO":"GB","OM":"OM","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"BR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"NG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"BR","VN":"IN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZA"}'::jsonb, 'Day 10: Pakistan builds a Western Asian bloc ahead of its clash with India.', '2026-12-21T13:14:17.886Z'::timestamptz),
-  (11, '{"AF":"PK","AL":"GR","DZ":"DZ","AO":"AO","AR":"AR","AM":"TR","AU":"AU","AT":"DE","AZ":"TR","BS":"US","BD":"IN","BY":"RU","BE":"FR","BZ":"US","BJ":"NG","BT":"IN","BO":"BR","BA":"BA","BW":"ZA","BR":"BR","BN":"BN","BG":"GR","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"HR","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"DJ","DO":"US","EC":"BR","EG":"EG","SV":"US","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"AU","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"NG","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"BR","HT":"US","HN":"US","HU":"HU","IS":"GB","IN":"IN","ID":"IN","IR":"PK","IQ":"TR","IE":"GB","IL":"IL","IT":"FR","JM":"US","JP":"JP","JO":"JO","KZ":"RU","KE":"KE","KP":"CN","KR":"KR","KW":"SA","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"EG","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"IN","ML":"ML","MR":"MR","MX":"US","MD":"MD","MN":"CN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"ZA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"GR","NO":"GB","OM":"SA","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"PH","PL":"PL","PT":"FR","PR":"PR","QA":"SA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"FR","LK":"IN","SD":"EG","SR":"BR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"NG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"SA","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"BR","VN":"IN","EH":"EH","YE":"SA","ZM":"ZM","ZW":"ZA"}'::jsonb, 'Day 11: USA unifies the Caribbean; Saudi Arabia claims the Arabian Peninsula.', '2026-12-22T13:14:17.886Z'::timestamptz),
-  (12, '{"AF":"PK","AL":"GR","DZ":"DZ","AO":"AO","AR":"AR","AM":"TR","AU":"AU","AT":"DE","AZ":"TR","BS":"US","BD":"IN","BY":"RU","BE":"FR","BZ":"US","BJ":"NG","BT":"IN","BO":"BR","BA":"BA","BW":"ZA","BR":"BR","BN":"BN","BG":"GR","BF":"BF","BI":"BI","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"DE","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"EG","DO":"US","EC":"BR","EG":"EG","SV":"US","GQ":"GQ","ER":"EG","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"AU","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"NG","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"BR","HT":"US","HN":"US","HU":"DE","IS":"GB","IN":"IN","ID":"IN","IR":"PK","IQ":"TR","IE":"GB","IL":"IL","IT":"FR","JM":"US","JP":"JP","JO":"JO","KZ":"RU","KE":"KE","KP":"CN","KR":"KR","KW":"SA","KG":"KG","LA":"IN","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"EG","LT":"LT","LU":"FR","MG":"MG","MW":"MW","MY":"IN","ML":"DZ","MR":"DZ","MX":"US","MD":"MD","MN":"CN","ME":"ME","MA":"DZ","MZ":"MZ","MM":"IN","NA":"ZA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"GR","NO":"GB","OM":"SA","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"PH","PL":"DE","PT":"FR","PR":"PR","QA":"SA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"DE","SI":"DE","SB":"SB","SO":"SO","ZA":"ZA","SS":"EG","ES":"FR","LK":"IN","SD":"EG","SR":"BR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"TZ","TH":"IN","TL":"TL","TG":"NG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"SA","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"BR","VN":"IN","EH":"DZ","YE":"SA","ZM":"ZM","ZW":"ZA"}'::jsonb, 'Day 12: Central Europe falls to Germany; Egypt and Algeria expand across North Africa.', '2026-12-23T13:14:17.886Z'::timestamptz),
-  (13, '{"AF":"PK","AL":"GR","DZ":"DZ","AO":"AO","AR":"AR","AM":"TR","AU":"AU","AT":"DE","AZ":"TR","BS":"US","BD":"IN","BY":"RU","BE":"FR","BZ":"US","BJ":"NG","BT":"IN","BO":"BR","BA":"BA","BW":"ZA","BR":"BR","BN":"IN","BG":"GR","BF":"BF","BI":"KE","KH":"IN","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"AR","CN":"CN","CO":"BR","CG":"CG","CD":"CD","CR":"US","CI":"CI","HR":"DE","CU":"US","CY":"TR","CZ":"DE","DK":"DE","DJ":"EG","DO":"US","EC":"BR","EG":"EG","SV":"US","GQ":"GQ","ER":"EG","EE":"SE","SZ":"ZA","ET":"ET","FK":"FK","FJ":"AU","FI":"SE","FR":"FR","GA":"GA","GM":"GM","GE":"TR","DE":"DE","GH":"NG","GR":"GR","GL":"CA","GT":"US","GN":"GN","GW":"GW","GY":"BR","HT":"US","HN":"US","HU":"DE","IS":"GB","IN":"IN","ID":"IN","IR":"PK","IQ":"TR","IE":"GB","IL":"IL","IT":"FR","JM":"US","JP":"JP","JO":"JO","KZ":"RU","KE":"KE","KP":"CN","KR":"KR","KW":"SA","KG":"KG","LA":"IN","LV":"SE","LB":"LB","LS":"ZA","LR":"LR","LY":"EG","LT":"SE","LU":"FR","MG":"MG","MW":"ZA","MY":"IN","ML":"DZ","MR":"DZ","MX":"US","MD":"MD","MN":"CN","ME":"ME","MA":"DZ","MZ":"ZA","MM":"IN","NA":"ZA","NP":"IN","NL":"DE","NC":"AU","NZ":"AU","NI":"US","NE":"NE","NG":"NG","MK":"GR","NO":"GB","OM":"SA","PK":"PK","PS":"PS","PA":"US","PG":"AU","PY":"BR","PE":"BR","PH":"IN","PL":"DE","PT":"FR","PR":"PR","QA":"SA","RO":"RO","RU":"RU","RW":"KE","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"DE","SI":"DE","SB":"SB","SO":"SO","ZA":"ZA","SS":"EG","ES":"FR","LK":"IN","SD":"EG","SR":"BR","SE":"SE","CH":"DE","SY":"TR","TW":"JP","TJ":"TJ","TZ":"KE","TH":"IN","TL":"IN","TG":"NG","TT":"TT","TN":"DZ","TR":"TR","TM":"TM","UG":"KE","UA":"UA","AE":"SA","GB":"GB","US":"US","UY":"BR","UZ":"UZ","VU":"VU","VE":"BR","VN":"IN","EH":"DZ","YE":"SA","ZM":"ZA","ZW":"ZA"}'::jsonb, 'Day 13: Nordic & East African consolidations set the stage for Day 14''s Mega Clashes!', '2026-12-24T13:14:17.886Z'::timestamptz)
+  (0, '{"AF":"AF","AL":"AL","DZ":"DZ","AO":"AO","AR":"AR","AM":"AM","AU":"AU","AT":"AT","AZ":"AZ","BS":"BS","BD":"BD","BY":"BY","BE":"BE","BZ":"BZ","BJ":"BJ","BT":"BT","BO":"BO","BA":"BA","BW":"BW","BR":"BR","BN":"BN","BG":"BG","BF":"BF","BI":"BI","KH":"KH","CM":"CM","CA":"CA","CF":"CF","TD":"TD","CL":"CL","CN":"CN","CO":"CO","CG":"CG","CD":"CD","CR":"CR","CI":"CI","HR":"HR","CU":"CU","CY":"CY","CZ":"CZ","DK":"DK","DJ":"DJ","DO":"DO","EC":"EC","EG":"EG","SV":"SV","GQ":"GQ","ER":"ER","EE":"EE","SZ":"SZ","ET":"ET","FK":"FK","FJ":"FJ","FI":"FI","FR":"FR","GA":"GA","GM":"GM","GE":"GE","DE":"DE","GH":"GH","GR":"GR","GL":"GL","GT":"GT","GN":"GN","GW":"GW","GY":"GY","HT":"HT","HN":"HN","HU":"HU","IS":"IS","IN":"IN","ID":"ID","IR":"IR","IQ":"IQ","IE":"IE","IL":"IL","IT":"IT","JM":"JM","JP":"JP","JO":"JO","KZ":"KZ","KE":"KE","KP":"KP","KR":"KR","KW":"KW","KG":"KG","LA":"LA","LV":"LV","LB":"LB","LS":"LS","LR":"LR","LY":"LY","LT":"LT","LU":"LU","MG":"MG","MW":"MW","MY":"MY","ML":"ML","MR":"MR","MX":"MX","MD":"MD","MN":"MN","ME":"ME","MA":"MA","MZ":"MZ","MM":"MM","NA":"NA","NP":"NP","NL":"NL","NC":"NC","NZ":"NZ","NI":"NI","NE":"NE","NG":"NG","MK":"MK","NO":"NO","OM":"OM","PK":"PK","PS":"PS","PA":"PA","PG":"PG","PY":"PY","PE":"PE","PH":"PH","PL":"PL","PT":"PT","PR":"PR","QA":"QA","RO":"RO","RU":"RU","RW":"RW","SA":"SA","SN":"SN","RS":"RS","SL":"SL","SK":"SK","SI":"SI","SB":"SB","SO":"SO","ZA":"ZA","SS":"SS","ES":"ES","LK":"LK","SD":"SD","SR":"SR","SE":"SE","CH":"CH","SY":"SY","TW":"TW","TJ":"TJ","TZ":"TZ","TH":"TH","TL":"TL","TG":"TG","TT":"TT","TN":"TN","TR":"TR","TM":"TM","UG":"UG","UA":"UA","AE":"AE","GB":"GB","US":"US","UY":"UY","UZ":"UZ","VU":"VU","VE":"VE","VN":"VN","EH":"EH","YE":"YE","ZM":"ZM","ZW":"ZW"}'::jsonb, 'Phase 1 Launch: All 172 sovereign nations enter the tournament!', '2026-12-24T15:12:20.987Z'::timestamptz)
 ON CONFLICT (day_number) DO UPDATE SET conquered_map_state = EXCLUDED.conquered_map_state, summary_text = EXCLUDED.summary_text;
 
 COMMIT;

@@ -249,200 +249,170 @@ export const ISO_BY_NUMERIC: Record<string, string> = Object.fromEntries(
   BASE_COUNTRIES.map((c) => [c.numeric_id, c.id])
 );
 
-// Historical Day 1 -> Day 13 conquest waves for the demo tournament & timelapse replay
-// Each wave is [winner_id, loser_id, summary]
-const HISTORICAL_WAVES: Array<{
+// Phase 1 Schedule (14 Days, 4 battles/day = 56 unique matches, 112 unique countries)
+// - Days 1 & 2: Underdog / lesser-known countries only
+// - Days 3..14: 1 blockbuster clash of 2 big powerhouse countries + 3 underdog/regional clashes each day
+export interface Phase1DayPlan {
   day: number;
-  conquests: Array<[string, string]>;
-  summary: string;
-}> = [
+  label: string;
+  tier: "underdogs" | "mixed";
+  matches: Array<[string, string]>; // first pair is featured
+}
+
+export const PHASE_1_SCHEDULE: Phase1DayPlan[] = [
   {
     day: 1,
-    conquests: [
-      ["IN", "NP"],
-      ["IN", "BT"],
-      ["US", "MX"],
-      ["BR", "UY"],
-      ["GB", "IE"],
-      ["FR", "BE"],
-      ["AU", "NZ"],
+    label: "Underdog Kickoff",
+    tier: "underdogs",
+    matches: [
+      ["IS", "LU"],
+      ["BT", "NP"],
+      ["FJ", "VU"],
+      ["BZ", "GY"],
     ],
-    summary: "Day 1: Opening salvos! India, USA, Brazil, UK, France, and Australia claim first neighbors.",
   },
   {
     day: 2,
-    conquests: [
-      ["IN", "LK"],
-      ["IN", "BD"],
-      ["BR", "PY"],
-      ["AR", "CL"],
-      ["DE", "AT"],
-      ["DE", "CH"],
-      ["TR", "CY"],
+    label: "Underdog Round 2",
+    tier: "underdogs",
+    matches: [
+      ["EE", "LV"],
+      ["CR", "PA"],
+      ["BW", "NA"],
+      ["CY", "ME"],
     ],
-    summary: "Day 2: Indian Empire expands across South Asia; Germany unifies the Alpine corridor.",
   },
   {
     day: 3,
-    conquests: [
-      ["US", "CU"],
-      ["US", "GT"],
-      ["US", "HN"],
-      ["CA", "GL"],
-      ["FR", "LU"],
-      ["FR", "ES"],
-      ["EG", "SD"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["IN", "PK"],
+      ["AL", "MK"],
+      ["LA", "KH"],
+      ["SR", "TT"],
     ],
-    summary: "Day 3: USA pushes into Central America while France conquers Iberia.",
   },
   {
     day: 4,
-    conquests: [
-      ["IN", "MM"],
-      ["IN", "TH"],
-      ["BR", "BO"],
-      ["BR", "PE"],
-      ["GB", "IS"],
-      ["GB", "NO"],
-      ["JP", "TW"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["BR", "AR"],
+      ["GE", "AM"],
+      ["SV", "HN"],
+      ["GM", "GW"],
     ],
-    summary: "Day 4: India reaches Southeast Asia; Brazil sweeps the Andes; UK takes the North Sea.",
   },
   {
     day: 5,
-    conquests: [
-      ["US", "NI"],
-      ["US", "CR"],
-      ["US", "PA"],
-      ["FR", "PT"],
-      ["FR", "IT"],
-      ["TR", "SY"],
-      ["TR", "GE"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["US", "CA"],
+      ["LT", "MD"],
+      ["BN", "TL"],
+      ["DJ", "ER"],
     ],
-    summary: "Day 5: France dominates Western Europe; Turkey expands across the Levant.",
   },
   {
     day: 6,
-    conquests: [
-      ["IN", "LA"],
-      ["IN", "KH"],
-      ["IN", "VN"],
-      ["BR", "CO"],
-      ["BR", "EC"],
-      ["DZ", "TN"],
-      ["DZ", "MA"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["GB", "FR"],
+      ["SI", "HR"],
+      ["PY", "UY"],
+      ["LS", "SZ"],
     ],
-    summary: "Day 6: Indian Empire sweeps Indochina; Algeria rises as the Maghreb superpower.",
   },
   {
     day: 7,
-    conquests: [
-      ["AU", "PG"],
-      ["AU", "FJ"],
-      ["AU", "NC"],
-      ["DE", "NL"],
-      ["DE", "DK"],
-      ["DE", "CZ"],
-      ["EG", "LY"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["JP", "KR"],
+      ["OM", "QA"],
+      ["NI", "GT"],
+      ["BJ", "TG"],
     ],
-    summary: "Day 7: Australian Empire unifies Oceania; Egypt captures Libya.",
   },
   {
     day: 8,
-    conquests: [
-      ["IN", "MY"],
-      ["IN", "ID"],
-      ["BR", "VE"],
-      ["BR", "GY"],
-      ["BR", "SR"],
-      ["GR", "AL"],
-      ["GR", "MK"],
-      ["GR", "BG"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["DE", "IT"],
+      ["SK", "HU"],
+      ["KG", "TJ"],
+      ["RW", "BI"],
     ],
-    summary: "Day 8: India crosses into Maritime Southeast Asia; Greece consolidates the Balkans.",
   },
   {
     day: 9,
-    conquests: [
-      ["CN", "MN"],
-      ["CN", "KP"],
-      ["RU", "BY"],
-      ["RU", "KZ"],
-      ["ZA", "NA"],
-      ["ZA", "BW"],
-      ["ZA", "ZW"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["ES", "PT"],
+      ["JO", "LB"],
+      ["JM", "BS"],
+      ["SL", "LR"],
     ],
-    summary: "Day 9: Eurasian giants stir as China, Russia, and South Africa expand rapidly.",
   },
   {
     day: 10,
-    conquests: [
-      ["PK", "AF"],
-      ["PK", "IR"],
-      ["TR", "IQ"],
-      ["TR", "AM"],
-      ["TR", "AZ"],
-      ["NG", "GH"],
-      ["NG", "BJ"],
-      ["NG", "TG"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["TR", "GR"],
+      ["AZ", "TM"],
+      ["BO", "EC"],
+      ["GA", "GQ"],
     ],
-    summary: "Day 10: Pakistan builds a Western Asian bloc ahead of its clash with India.",
   },
   {
     day: 11,
-    conquests: [
-      ["US", "BS"],
-      ["US", "JM"],
-      ["US", "HT"],
-      ["US", "DO"],
-      ["US", "BZ"],
-      ["US", "SV"],
-      ["SA", "YE"],
-      ["SA", "OM"],
-      ["SA", "AE"],
-      ["SA", "QA"],
-      ["SA", "KW"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["CN", "AU"],
+      ["BA", "RS"],
+      ["MN", "KZ"],
+      ["MW", "ZM"],
     ],
-    summary: "Day 11: USA unifies the Caribbean; Saudi Arabia claims the Arabian Peninsula.",
   },
   {
     day: 12,
-    conquests: [
-      ["DE", "PL"],
-      ["DE", "SK"],
-      ["DE", "HU"],
-      ["DE", "SI"],
-      ["DE", "HR"],
-      ["EG", "SS"],
-      ["EG", "ER"],
-      ["EG", "DJ"],
-      ["DZ", "EH"],
-      ["DZ", "MR"],
-      ["DZ", "ML"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["EG", "MA"],
+      ["BG", "RO"],
+      ["KW", "AE"],
+      ["SN", "MR"],
     ],
-    summary: "Day 12: Central Europe falls to Germany; Egypt and Algeria expand across North Africa.",
   },
   {
     day: 13,
-    conquests: [
-      ["IN", "PH"],
-      ["IN", "BN"],
-      ["IN", "TL"],
-      ["ZA", "LS"],
-      ["ZA", "SZ"],
-      ["ZA", "MZ"],
-      ["ZA", "ZM"],
-      ["ZA", "MW"],
-      ["KE", "UG"],
-      ["KE", "TZ"],
-      ["KE", "RW"],
-      ["KE", "BI"],
-      ["SE", "FI"],
-      ["SE", "EE"],
-      ["SE", "LV"],
-      ["SE", "LT"],
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["MX", "CO"],
+      ["AT", "CH"],
+      ["LK", "BD"],
+      ["UG", "TZ"],
     ],
-    summary: "Day 13: Nordic & East African consolidations set the stage for Day 14's Mega Clashes!",
+  },
+  {
+    day: 14,
+    label: "Big Clash + Underdogs",
+    tier: "mixed",
+    matches: [
+      ["ZA", "NG"],
+      ["BE", "NL"],
+      ["NO", "SE"],
+      ["KE", "ET"],
+    ],
   },
 ];
 
@@ -458,203 +428,49 @@ export function buildInitialTournamentState(): {
   dailyHistory: DailyHistory[];
   currentDay: number;
 } {
-  const countries: Country[] = BASE_COUNTRIES.map((c) => ({ ...c }));
-  const byId = new Map(countries.map((c) => [c.id, c]));
+  // Fresh Phase 1 Launch: all 172 countries start alive and sovereign
+  const countries: Country[] = BASE_COUNTRIES.map((c) => ({
+    ...c,
+    current_owner: c.id,
+    status: "alive",
+  }));
 
-  const dailyHistory: DailyHistory[] = [];
-  const baseTime = Date.now() - HISTORICAL_WAVES.length * 86_400_000;
-
-  // Day 0 baseline snapshot
-  dailyHistory.push({
-    day_number: 0,
-    conquered_map_state: Object.fromEntries(countries.map((c) => [c.id, c.id])),
-    summary_text: "Day 0: Tournament begins — every sovereign nation stands alone.",
-    created_at: new Date(baseTime - 86_400_000).toISOString(),
-  });
-
-  const historicalMatches: Match[] = [];
-
-  for (const wave of HISTORICAL_WAVES) {
-    const waveDate = getUtcDateString(-(14 - wave.day));
-    wave.conquests.forEach(([winnerId, loserId], idx) => {
-      const winner = byId.get(winnerId);
-      const loser = byId.get(loserId);
-      if (!winner || !loser) return;
-
-      // Deterministic realistic vote counts for each historical match
-      const seed = wave.day * 97 + idx * 31 + winnerId.charCodeAt(0) * 13;
-      const baseVotes = 1_200_000 + ((seed * 193_939) % 6_800_000);
-      const marginPct = 0.52 + ((seed % 18) / 100); // winner gets 52%..69%
-      const winnerVotes = Math.round(baseVotes * marginPct);
-      const loserVotes = Math.max(100_000, baseVotes - winnerVotes);
-      const winnerIsA = (wave.day + idx) % 2 === 0;
-
-      historicalMatches.push({
-        id: `day${wave.day}-${winnerId.toLowerCase()}-${loserId.toLowerCase()}`,
-        day_number: wave.day,
-        country_a: winnerIsA ? winnerId : loserId,
-        country_b: winnerIsA ? loserId : winnerId,
-        is_featured: idx === 0,
-        scheduled_date: waveDate,
-        status: "ended",
-        votes_a: winnerIsA ? winnerVotes : loserVotes,
-        votes_b: winnerIsA ? loserVotes : winnerVotes,
-        winner: winnerId,
-      });
-
-      for (const c of countries) {
-        if (c.current_owner === loserId) {
-          c.current_owner = winnerId;
-        }
-      }
-      loser.status = "eliminated";
-    });
-
-    dailyHistory.push({
-      day_number: wave.day,
+  const dailyHistory: DailyHistory[] = [
+    {
+      day_number: 0,
       conquered_map_state: Object.fromEntries(
-        countries.map((c) => [c.id, c.current_owner])
+        countries.map((c) => [c.id, c.id])
       ),
-      summary_text: wave.summary,
-      created_at: new Date(baseTime + wave.day * 86_400_000).toISOString(),
-    });
-  }
-
-  const today = getUtcDateString(0);
-  const tomorrow = getUtcDateString(1);
-  const dayAfter = getUtcDateString(2);
-
-  const matches: Match[] = [
-    ...historicalMatches,
-    // Day 14 Active Matches (matching the spec & mockup!)
-    {
-      id: "day14-in-pk",
-      day_number: 14,
-      country_a: "IN",
-      country_b: "PK",
-      is_featured: true,
-      scheduled_date: today,
-      status: "active",
-      votes_a: 12_410_230,
-      votes_b: 10_489_120,
-      winner: null,
-    },
-    {
-      id: "day14-br-ar",
-      day_number: 14,
-      country_a: "BR",
-      country_b: "AR",
-      is_featured: false,
-      scheduled_date: today,
-      status: "active",
-      votes_a: 4_820_410,
-      votes_b: 4_449_600,
-      winner: null,
-    },
-    {
-      id: "day14-gb-fr",
-      day_number: 14,
-      country_a: "GB",
-      country_b: "FR",
-      is_featured: false,
-      scheduled_date: today,
-      status: "active",
-      votes_a: 3_615_900,
-      votes_b: 3_763_480,
-      winner: null,
-    },
-    {
-      id: "day14-gr-tr",
-      day_number: 14,
-      country_a: "GR",
-      country_b: "TR",
-      is_featured: false,
-      scheduled_date: today,
-      status: "active",
-      votes_a: 2_310_800,
-      votes_b: 3_102_540,
-      winner: null,
-    },
-    // Day 15 Tomorrow's Rivalry Schedule
-    {
-      id: "day15-us-ca",
-      day_number: 15,
-      country_a: "US",
-      country_b: "CA",
-      is_featured: true,
-      scheduled_date: tomorrow,
-      status: "upcoming",
-      votes_a: 0,
-      votes_b: 0,
-      winner: null,
-    },
-    {
-      id: "day15-jp-kr",
-      day_number: 15,
-      country_a: "JP",
-      country_b: "KR",
-      is_featured: false,
-      scheduled_date: tomorrow,
-      status: "upcoming",
-      votes_a: 0,
-      votes_b: 0,
-      winner: null,
-    },
-    {
-      id: "day15-eg-dz",
-      day_number: 15,
-      country_a: "EG",
-      country_b: "DZ",
-      is_featured: false,
-      scheduled_date: tomorrow,
-      status: "upcoming",
-      votes_a: 0,
-      votes_b: 0,
-      winner: null,
-    },
-    // Day 16 Upcoming Schedule
-    {
-      id: "day16-de-se",
-      day_number: 16,
-      country_a: "DE",
-      country_b: "SE",
-      is_featured: true,
-      scheduled_date: dayAfter,
-      status: "upcoming",
-      votes_a: 0,
-      votes_b: 0,
-      winner: null,
-    },
-    {
-      id: "day16-za-ng",
-      day_number: 16,
-      country_a: "ZA",
-      country_b: "NG",
-      is_featured: false,
-      scheduled_date: dayAfter,
-      status: "upcoming",
-      votes_a: 0,
-      votes_b: 0,
-      winner: null,
-    },
-    {
-      id: "day16-cn-au",
-      day_number: 16,
-      country_a: "CN",
-      country_b: "AU",
-      is_featured: false,
-      scheduled_date: dayAfter,
-      status: "upcoming",
-      votes_a: 0,
-      votes_b: 0,
-      winner: null,
+      summary_text:
+        "Phase 1 Launch: All 172 sovereign nations enter the tournament!",
+      created_at: new Date().toISOString(),
     },
   ];
+
+  // Day 1 is active immediately today; Days 2..14 are scheduled daily at 00:00 UTC starting tomorrow
+  const matches: Match[] = [];
+  for (const plan of PHASE_1_SCHEDULE) {
+    const scheduledDate = getUtcDateString(plan.day - 1);
+    plan.matches.forEach(([countryA, countryB], idx) => {
+      matches.push({
+        id: `p1-day${plan.day}-${countryA.toLowerCase()}-${countryB.toLowerCase()}`,
+        day_number: plan.day,
+        country_a: countryA,
+        country_b: countryB,
+        is_featured: idx === 0,
+        scheduled_date: scheduledDate,
+        status: plan.day === 1 ? "active" : "upcoming",
+        votes_a: 0,
+        votes_b: 0,
+        winner: null,
+      });
+    });
+  }
 
   return {
     countries,
     matches,
     dailyHistory,
-    currentDay: 14,
+    currentDay: 1,
   };
 }
