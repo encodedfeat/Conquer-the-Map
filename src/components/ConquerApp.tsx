@@ -59,7 +59,7 @@ export default function ConquerApp({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [matchesData, setMatchesData] =
     useState<MatchesResponse>(initialMatches);
-  const [mapData, setMapData] = useState<MapResponse>(initialMap);
+  const [mapData] = useState<MapResponse>(initialMap);
   const [selectedMatchId, setSelectedMatchId] = useState<string>(
     initialMatches.active[0]?.id ?? ""
   );
@@ -77,48 +77,41 @@ export default function ConquerApp({
     process.env.NEXT_PUBLIC_BUY_ME_A_COFFEE_URL ||
     "https://buymeacoffee.com/encodedfeat";
 
-  const refreshData = useCallback(async () => {
+  // Lightweight 10s poll: fetches ONLY active match vote totals (~200 bytes)
+  // instead of re-downloading the full world map & 14-day schedule every 10 seconds.
+  const refreshLiveScores = useCallback(async () => {
     try {
-      const [mRes, mapRes] = await Promise.all([
-        fetch("/api/matches", { cache: "no-store" }),
-        fetch("/api/map", { cache: "no-store" }),
-      ]);
-      if (mRes.ok) {
-        const mJson = (await mRes.json()) as MatchesResponse;
-        // Keep active match vote counts monotonic so a stale CDN/transient poll
-        // never visually rolls back freshly submitted votes to 0.
-        setMatchesData((prev) => {
-          const prevById = new Map(prev.active.map((m) => [m.id, m]));
+      const res = await fetch("/api/matches?live=1", { cache: "no-store" });
+      if (!res.ok) return;
+      const { scores } = (await res.json()) as {
+        scores: Record<string, { votes_a: number; votes_b: number }>;
+      };
+      if (!scores) return;
+
+      setMatchesData((prev) => ({
+        ...prev,
+        active: prev.active.map((m) => {
+          const live = scores[m.id];
+          if (!live) return m;
           return {
-            ...mJson,
-            active: mJson.active.map((m) => {
-              const old = prevById.get(m.id);
-              if (!old) return m;
-              return {
-                ...m,
-                votes_a: Math.max(old.votes_a, m.votes_a),
-                votes_b: Math.max(old.votes_b, m.votes_b),
-              };
-            }),
+            ...m,
+            votes_a: Math.max(m.votes_a, live.votes_a),
+            votes_b: Math.max(m.votes_b, live.votes_b),
           };
-        });
-      }
-      if (mapRes.ok) {
-        const mapJson = (await mapRes.json()) as MapResponse;
-        setMapData(mapJson);
-      }
+        }),
+      }));
     } catch {
       // Keep current state on transient network hiccups
     }
   }, []);
 
-  // Poll live vote totals every 10s (CDN-cached s-maxage=5 on server)
+  // Poll lightweight live vote totals every 10s (CDN-cached s-maxage=5 on server)
   useEffect(() => {
     const timer = setInterval(() => {
-      void refreshData();
+      void refreshLiveScores();
     }, 10_000);
     return () => clearInterval(timer);
-  }, [refreshData]);
+  }, [refreshLiveScores]);
 
   // Live 1s countdown timer in header for today's schedule rollover (00:00 UTC)
   useEffect(() => {

@@ -122,7 +122,10 @@ export default function FeaturedClashCard({
       setErrorMsg(null);
 
       try {
-        const token = await turnstileRef.current.getToken();
+        // Only wait for a fresh Turnstile token on the first submission for this match;
+        // once the IP is verified (usedBudget > 0), skip waiting so follow-up submits are instant.
+        const token =
+          usedBudget === 0 ? await turnstileRef.current.getToken() : undefined;
         const res = await fetch("/api/vote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -179,7 +182,7 @@ export default function FeaturedClashCard({
         autoSubmitGuardRef.current = false;
       }
     },
-    [match.id, onVotesCommitted, submitting]
+    [match.id, onVotesCommitted, submitting, usedBudget]
   );
 
   // Auto-submit in a single request when user hits their remaining budget (100/100)

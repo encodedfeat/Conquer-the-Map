@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 declare global {
   interface Window {
@@ -36,6 +37,7 @@ interface TurnstileInvisibleProps {
 export default function TurnstileInvisible({
   controllerRef,
 }: TurnstileInvisibleProps) {
+  const [mounted, setMounted] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
@@ -47,6 +49,11 @@ export default function TurnstileInvisible({
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     if (!siteKey) {
       controllerRef.current = {
         getToken: async () => undefined,
@@ -162,7 +169,7 @@ export default function TurnstileInvisible({
               pendingResolveRef.current = null;
               r(undefined);
             }
-          }, 8_000);
+          }, 3_500);
         }),
     };
 
@@ -181,9 +188,15 @@ export default function TurnstileInvisible({
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, controllerRef]);
+  }, [mounted, siteKey, controllerRef]);
 
-  return (
-    <div ref={containerRef} className="flex justify-center empty:hidden" />
+  if (!mounted || !siteKey) return null;
+
+  return createPortal(
+    <div
+      ref={containerRef}
+      className="fixed bottom-20 left-1/2 z-[100] flex -translate-x-1/2 justify-center drop-shadow-2xl empty:hidden lg:bottom-4"
+    />,
+    document.body
   );
 }

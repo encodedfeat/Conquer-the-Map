@@ -38,11 +38,52 @@ interface LoadedSnapshot {
   mode: "production" | "demo";
 }
 
-// Persist demo state & last-known-good production cache across hot reloads
+// Persist demo state & short-lived production cache across hot reloads
 const globalForStore = globalThis as unknown as {
   __conquerDemoState?: DemoState;
   __conquerLastKnownGood?: LoadedSnapshot;
+  __conquerLastKnownGoodAt?: number;
 };
+
+const MATCH_META_CACHE_TTL_MS = 60_000;
+
+async function getFastMatchById(matchId: string): Promise<Match | null> {
+  const cached = globalForStore.__conquerLastKnownGood;
+  const cachedAt = globalForStore.__conquerLastKnownGoodAt ?? 0;
+  if (cached && Date.now() - cachedAt < MATCH_META_CACHE_TTL_MS) {
+    const found = cached.matches.find((m) => m.id === matchId);
+    if (found) return found;
+  }
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return getDemoState().matches.find((m) => m.id === matchId) ?? null;
+  }
+
+  // Targeted single-row query instead of loading all 172 countries + history
+  const { data, error } = await supabase
+    .from("matches")
+    .select("*")
+    .eq("id", matchId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return cached?.matches.find((m) => m.id === matchId) ?? null;
+  }
+
+  return {
+    id: data.id,
+    day_number: Number(data.day_number),
+    country_a: data.country_a,
+    country_b: data.country_b,
+    is_featured: Boolean(data.is_featured),
+    scheduled_date: data.scheduled_date,
+    status: data.status,
+    votes_a: Number(data.votes_a ?? 0),
+    votes_b: Number(data.votes_b ?? 0),
+    winner: data.winner ?? null,
+  };
+}
 
 function getDemoState(): DemoState {
   if (
@@ -123,32 +164,40 @@ function hydrateMatches(
     .filter((m): m is MatchWithCountries => m !== null);
 }
 
-async function fetchLiveRedisScores(
-  match: Match
-): Promise<{ votes_a: number; votes_b: number }> {
-  const redis = getRedis();
-  if (!redis) {
-    return { votes_a: match.votes_a, votes_b: match.votes_b };
+async function fetchAllActiveRedisScores(
+  activeMatches: Match[]
+): Promise<Map<string, { votes_a: number; votes_b: number }>> {
+  const out = new Map<string, { votes_a: number; votes_b: number }>();
+  for (const m of activeMatches) {
+    out.set(m.id, { votes_a: m.votes_a, votes_b: m.votes_b });
   }
+
+  const redis = getRedis();
+  if (!redis || activeMatches.length === 0) return out;
 
   try {
-    const hash = await redis.hgetall<Record<string, string | number>>(
-      `match:${match.id}`
-    );
-    if (!hash) {
-      return { votes_a: match.votes_a, votes_b: match.votes_b };
+    // Single pipelined HTTP request for ALL active matches at once
+    const pipeline = redis.pipeline();
+    for (const m of activeMatches) {
+      pipeline.hgetall(`match:${m.id}`);
     }
+    const results = await pipeline.exec();
 
-    const redisA = Number(hash[match.country_a] ?? 0);
-    const redisB = Number(hash[match.country_b] ?? 0);
-    return {
-      votes_a: match.votes_a + (Number.isFinite(redisA) ? redisA : 0),
-      votes_b: match.votes_b + (Number.isFinite(redisB) ? redisB : 0),
-    };
+    activeMatches.forEach((m, idx) => {
+      const hash = results[idx] as Record<string, string | number> | null;
+      if (!hash) return;
+      const redisA = Number(hash[m.country_a] ?? 0);
+      const redisB = Number(hash[m.country_b] ?? 0);
+      out.set(m.id, {
+        votes_a: m.votes_a + (Number.isFinite(redisA) ? redisA : 0),
+        votes_b: m.votes_b + (Number.isFinite(redisB) ? redisB : 0),
+      });
+    });
   } catch (err) {
-    console.warn("[Redis] Live score fetch failed, using base scores:", err);
-    return { votes_a: match.votes_a, votes_b: match.votes_b };
+    console.warn("[Redis] Pipelined live score fetch failed:", err);
   }
+
+  return out;
 }
 
 async function querySupabaseOnce() {
@@ -216,7 +265,9 @@ async function querySupabaseOnce() {
   };
 }
 
-async function loadCountriesAndMatches(): Promise<LoadedSnapshot> {
+async function loadCountriesAndMatches(
+  forceRefresh = false
+): Promise<LoadedSnapshot> {
   const supabase = getSupabaseAdmin();
   if (!supabase) {
     const state = getDemoState();
@@ -229,12 +280,24 @@ async function loadCountriesAndMatches(): Promise<LoadedSnapshot> {
     };
   }
 
+  // Serve warm 60s in-memory cache so high-traffic reads don't hammer Supabase
+  const cached = globalForStore.__conquerLastKnownGood;
+  const cachedAt = globalForStore.__conquerLastKnownGoodAt ?? 0;
+  if (
+    !forceRefresh &&
+    cached &&
+    Date.now() - cachedAt < MATCH_META_CACHE_TTL_MS
+  ) {
+    return cached;
+  }
+
   // Try Supabase with 1 fast retry for transient Windows/network fetch blips
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const snapshot = await querySupabaseOnce();
       if (snapshot) {
         globalForStore.__conquerLastKnownGood = snapshot;
+        globalForStore.__conquerLastKnownGoodAt = Date.now();
         return snapshot;
       }
     } catch (err) {
@@ -263,18 +326,29 @@ async function loadCountriesAndMatches(): Promise<LoadedSnapshot> {
   };
 }
 
+// Ultra-lightweight payload (~200 bytes) for 10s live score polling
+export async function getLiveActiveScores(): Promise<
+  Record<string, { votes_a: number; votes_b: number }>
+> {
+  const { matches } = await loadCountriesAndMatches();
+  const activeMatches = matches.filter((m) => m.status === "active");
+  const scoreMap = await fetchAllActiveRedisScores(activeMatches);
+  return Object.fromEntries(scoreMap.entries());
+}
+
 export async function getMatchesPayload(): Promise<MatchesResponse> {
   const { countries, matches, currentDay, mode } =
     await loadCountriesAndMatches();
 
-  // Merge live Redis scores for active matches
-  const enrichedMatches = await Promise.all(
-    matches.map(async (m) => {
-      if (m.status !== "active") return m;
-      const live = await fetchLiveRedisScores(m);
-      return { ...m, votes_a: live.votes_a, votes_b: live.votes_b };
-    })
-  );
+  // Merge live Redis scores for active matches in a single pipelined call
+  const activeMatches = matches.filter((m) => m.status === "active");
+  const liveScoreMap = await fetchAllActiveRedisScores(activeMatches);
+
+  const enrichedMatches = matches.map((m) => {
+    const live = liveScoreMap.get(m.id);
+    if (!live) return m;
+    return { ...m, votes_a: live.votes_a, votes_b: live.votes_b };
+  });
 
   const hydrated = hydrateMatches(enrichedMatches, countries);
 
@@ -423,8 +497,7 @@ export async function castVotes(params: {
   voteCount?: number;
   ipHash: string;
 }): Promise<VoteResponse> {
-  const { matches } = await loadCountriesAndMatches();
-  const match = matches.find((m) => m.id === params.matchId);
+  const match = await getFastMatchById(params.matchId);
   if (!match) {
     throw new VoteError("Match not found.", 404);
   }
@@ -487,9 +560,19 @@ export async function castVotes(params: {
     if (acceptedB > 0) {
       pipeline.hincrby(matchKey, match.country_b, acceptedB);
     }
-    await pipeline.exec();
+    pipeline.hgetall(matchKey);
+    const pipeRes = await pipeline.exec();
 
-    const updatedScores = await fetchLiveRedisScores(match);
+    const hash = (pipeRes[pipeRes.length - 1] ?? null) as Record<
+      string,
+      string | number
+    > | null;
+    const redisA = Number(hash?.[match.country_a] ?? 0);
+    const redisB = Number(hash?.[match.country_b] ?? 0);
+    const updatedScores = {
+      votes_a: match.votes_a + (Number.isFinite(redisA) ? redisA : 0),
+      votes_b: match.votes_b + (Number.isFinite(redisB) ? redisB : 0),
+    };
     const newUsed = used + totalAccepted;
 
     return {
@@ -576,16 +659,23 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
 
     if (activeErr) throw new Error(activeErr.message);
 
+    const normalizedActive: Match[] = (activeMatches ?? []).map((m) => ({
+      ...m,
+      day_number: Number(m.day_number),
+      votes_a: Number(m.votes_a ?? 0),
+      votes_b: Number(m.votes_b ?? 0),
+    }));
+    const finalScoresMap = await fetchAllActiveRedisScores(normalizedActive);
+
     const conqueredMatches: RolloverResult["conquered_matches"] = [];
     let latestDay = 1;
 
-    for (const m of activeMatches ?? []) {
-      latestDay = Math.max(latestDay, Number(m.day_number));
-      const scores = await fetchLiveRedisScores({
-        ...m,
-        votes_a: Number(m.votes_a ?? 0),
-        votes_b: Number(m.votes_b ?? 0),
-      });
+    for (const m of normalizedActive) {
+      latestDay = Math.max(latestDay, m.day_number);
+      const scores = finalScoresMap.get(m.id) ?? {
+        votes_a: m.votes_a,
+        votes_b: m.votes_b,
+      };
 
       let votesA = scores.votes_a;
       let votesB = scores.votes_b;
@@ -713,6 +803,10 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
         autoPaired.push(matchId);
       }
     }
+
+    // Invalidate in-memory cache so the next request reflects the new day immediately
+    globalForStore.__conquerLastKnownGood = undefined;
+    globalForStore.__conquerLastKnownGoodAt = 0;
 
     return {
       conquered_matches: conqueredMatches,

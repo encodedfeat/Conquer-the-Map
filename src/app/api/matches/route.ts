@@ -1,10 +1,24 @@
-import { NextResponse } from "next/server";
-import { getMatchesPayload } from "@/lib/store";
+import { NextRequest, NextResponse } from "next/server";
+import { getLiveActiveScores, getMatchesPayload } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    // Lightweight mode (?live=1): returns only active match vote totals (~200 bytes)
+    if (req.nextUrl.searchParams.get("live") === "1") {
+      const scores = await getLiveActiveScores();
+      return NextResponse.json(
+        { scores },
+        {
+          status: 200,
+          headers: {
+            "Cache-Control": "public, s-maxage=5, stale-while-revalidate=10",
+          },
+        }
+      );
+    }
+
     const payload = await getMatchesPayload();
     return NextResponse.json(payload, {
       status: 200,
