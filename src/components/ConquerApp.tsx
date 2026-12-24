@@ -209,6 +209,11 @@ export default function ConquerApp({
     );
   }, [matchesData.upcoming]);
 
+  const isPreLaunch =
+    matchesData.active.length === 0 && matchesData.upcoming.length > 0;
+  const openingMainEvent = tomorrowMatches[0] ?? null;
+  const openingOtherMatches = tomorrowMatches.slice(1);
+
   // Unified Schedule & Results Timeline grouped by Day (Past Ended + Live Active + Upcoming)
   const scheduleByDay = useMemo(() => {
     const allScheduled = [
@@ -289,7 +294,9 @@ export default function ConquerApp({
                 Daily World Conquest Tournament
               </div>
               <div className="text-[11px] font-bold text-white/90 sm:hidden">
-                Day {stats.day_number} • {stats.empires_left} Left
+                {isPreLaunch
+                  ? `Starts 00:00 UTC • ${stats.empires_left} Nations`
+                  : `Day ${stats.day_number} • ${stats.empires_left} Left`}
               </div>
             </div>
           </button>
@@ -323,11 +330,11 @@ export default function ConquerApp({
           {/* Right Status Pill + Buy Me a Coffee + Mobile Menu Button */}
           <div className="flex items-center gap-2">
             <div className="hidden items-center gap-2 text-sm font-extrabold tracking-tight text-white xl:flex">
-              <span>Day {stats.day_number}</span>
+              <span>{isPreLaunch ? "Phase 1 Pre-Launch" : `Day ${stats.day_number}`}</span>
               <span className="text-white/60">•</span>
-              <span>{stats.empires_left} Left</span>
+              <span>{stats.empires_left} {isPreLaunch ? "Nations" : "Left"}</span>
               <span className="text-white/60">•</span>
-              <span>{stats.conquered_count} Conquered</span>
+              <span>{isPreLaunch ? "Starts 00:00 UTC" : `${stats.conquered_count} Conquered`}</span>
             </div>
 
             <a
@@ -476,6 +483,80 @@ export default function ConquerApp({
                   nextRolloverUtc={stats.next_rollover_utc}
                   onVotesCommitted={handleVotesCommitted}
                 />
+              ) : isPreLaunch ? (
+                <section className="glass-card relative flex h-full flex-col justify-between gap-4 overflow-hidden rounded-2xl p-5 sm:p-6">
+                  {/* Top Badge */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-pink-100 px-3 py-1 text-[11px] font-black tracking-wider text-[#D61F69] uppercase">
+                      <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#FF2E7E]" />
+                      <span>Phase 1 Launch Countdown</span>
+                    </div>
+                    <span className="text-xs font-bold text-[#7A4D62]">
+                      {openingMainEvent?.scheduled_date} • 00:00 UTC
+                    </span>
+                  </div>
+
+                  {/* Big Center Countdown Box */}
+                  <div className="rounded-2xl border-2 border-white bg-[#FF4D8D] px-4 py-6 text-center text-white shadow-md">
+                    <p className="text-xs font-extrabold tracking-widest text-white/90 uppercase">
+                      Day 1 Voting Unlocks In
+                    </p>
+                    <div
+                      suppressHydrationWarning
+                      className="mt-2 text-4xl font-black tracking-widest text-white tabular-nums drop-shadow-sm sm:text-5xl"
+                    >
+                      {headerTimer}
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-white/90">
+                      172 sovereign nations • 100 rapid taps per IP • No login
+                      required
+                    </p>
+                  </div>
+
+                  {/* Opening Main Event Preview */}
+                  {openingMainEvent && (
+                    <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4">
+                      <div className="flex items-center justify-between text-[11px] font-black text-[#D61F69] uppercase">
+                        <span>★ Day 1 Main Event</span>
+                        <span>Opens 00:00 UTC</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 font-black text-[#24111B]">
+                          <CountryFlag
+                            iso={openingMainEvent.country_a_info.id}
+                            name={openingMainEvent.country_a_info.name}
+                            size="md"
+                          />
+                          <span className="text-sm uppercase sm:text-base">
+                            {openingMainEvent.country_a_info.name}
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-[#FF2E7E] px-2.5 py-1 text-[11px] font-black text-white">
+                          VS
+                        </span>
+                        <div className="flex items-center gap-2.5 font-black text-[#24111B]">
+                          <span className="text-sm uppercase sm:text-base">
+                            {openingMainEvent.country_b_info.name}
+                          </span>
+                          <CountryFlag
+                            iso={openingMainEvent.country_b_info.id}
+                            name={openingMainEvent.country_b_info.name}
+                            size="md"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CTA to inspect full Phase 1 Schedule */}
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("schedule")}
+                    className="btn-pink-gradient w-full rounded-xl px-5 py-3 text-sm font-extrabold tracking-wide text-white uppercase transition active:scale-[0.99]"
+                  >
+                    View Full 14-Day Phase 1 Schedule →
+                  </button>
+                </section>
               ) : (
                 <div className="glass-card flex h-full flex-col items-center justify-center rounded-2xl p-8 text-center">
                   <Trophy className="mx-auto h-10 w-10 text-[#FF2E7E]" />
@@ -497,9 +578,9 @@ export default function ConquerApp({
               />
             </div>
 
-            {/* BOTTOM LEFT: Other Today's Battles */}
+            {/* BOTTOM LEFT: Other Today's Battles (or Day 1 Opening Clashes during Pre-Launch) */}
             <div className="flex flex-col lg:col-span-6">
-              {otherTodayBattles.length > 0 && (
+              {otherTodayBattles.length > 0 ? (
                 <div className="glass-card flex h-full flex-col justify-between rounded-2xl p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-xs font-extrabold tracking-wider text-[#24111B] uppercase">
@@ -562,15 +643,61 @@ export default function ConquerApp({
                     })}
                   </div>
                 </div>
-              )}
+              ) : isPreLaunch && openingOtherMatches.length > 0 ? (
+                <div className="glass-card flex h-full flex-col justify-between rounded-2xl p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-xs font-extrabold tracking-wider text-[#24111B] uppercase">
+                      DAY 1 OPENING CLASHES
+                    </h3>
+                    <span className="text-[11px] font-semibold text-[#D61F69]">
+                      Unlocks 00:00 UTC
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {openingOtherMatches.map((m) => (
+                      <div
+                        key={m.id}
+                        className="rounded-xl border-2 border-white bg-[#FF4D8D] px-3 py-2.5 text-center shadow-md"
+                      >
+                        <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-white">
+                          <CountryFlag
+                            iso={m.country_a_info.id}
+                            name={m.country_a_info.name}
+                            size="xs"
+                          />
+                          <span className="truncate">
+                            {m.country_a_info.name}
+                          </span>
+                          <span className="text-[10px] font-black text-white/80">
+                            vs
+                          </span>
+                          <CountryFlag
+                            iso={m.country_b_info.id}
+                            name={m.country_b_info.name}
+                            size="xs"
+                          />
+                          <span className="truncate">
+                            {m.country_b_info.name}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-[11px] font-bold text-white/90">
+                          Day 1 • Underdog Round
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
 
-            {/* BOTTOM RIGHT: Tomorrow's Rivalry Schedule Strip (equal height to Other Today's Battles) */}
+            {/* BOTTOM RIGHT: Tomorrow's Rivalry Schedule Strip (or Day 3 Big Clashes Preview during Pre-Launch) */}
             <div className="flex flex-col lg:col-span-6">
               <div className="glass-card flex h-full flex-col justify-between rounded-2xl p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="text-xs font-extrabold tracking-wider text-[#24111B] uppercase">
-                    TOMORROW&apos;S RIVALRY SCHEDULE
+                    {isPreLaunch
+                      ? "COMING UP IN PHASE 1"
+                      : "TOMORROW'S RIVALRY SCHEDULE"}
                   </h3>
                   <button
                     type="button"
@@ -582,7 +709,12 @@ export default function ConquerApp({
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {tomorrowMatches.map((m) => (
+                  {(isPreLaunch
+                    ? matchesData.upcoming
+                        .filter((m) => m.day_number >= 3 && m.is_featured)
+                        .slice(0, 3)
+                    : tomorrowMatches.slice(0, 3)
+                  ).map((m) => (
                     <div
                       key={m.id}
                       className="rounded-xl border-2 border-white bg-[#FF4D8D] px-3 py-2.5 text-center shadow-md"
@@ -610,7 +742,9 @@ export default function ConquerApp({
                       </div>
                       <div className="mt-1 text-[11px] font-bold text-white/90">
                         Day {m.day_number} •{" "}
-                        {m.territories_a + m.territories_b} territories at stake
+                        {isPreLaunch
+                          ? "★ Big Clash"
+                          : `${m.territories_a + m.territories_b} territories at stake`}
                       </div>
                     </div>
                   ))}

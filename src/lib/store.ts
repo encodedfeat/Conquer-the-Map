@@ -19,7 +19,7 @@ import type {
 
 const MAX_VOTES_PER_IP = 100;
 const BUDGET_TTL_SECONDS = 25 * 60 * 60; // 25 hours
-const DEMO_STATE_VERSION = 3;
+const DEMO_STATE_VERSION = 4;
 
 interface DemoState {
   version: number;
@@ -471,6 +471,8 @@ export async function getMapPayload(): Promise<MapResponse> {
   const featured =
     matches.find((m) => m.status === "active" && m.is_featured) ??
     matches.find((m) => m.status === "active") ??
+    matches.find((m) => m.status === "upcoming" && m.is_featured) ??
+    matches.find((m) => m.status === "upcoming") ??
     null;
 
   const featuredA = featured ? byId.get(featured.country_a) : null;
@@ -759,18 +761,55 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
   const redis = getRedis();
 
   if (supabase && isSupabaseConfigured()) {
+    // Check all currently active matches
+    const { data: allActive, error: allActiveErr } = await supabase
+      .from("matches")
+      .select("*")
+      .eq("status", "active");
+
+    if (allActiveErr) throw new Error(allActiveErr.message);
+
+    // Pre-Launch Kickoff: if no matches are active yet, activate upcoming matches
+    // scheduled for today (scheduled_date <= todayUtc) at 00:00 UTC!
+    if (!allActive || allActive.length === 0) {
+      const { data: dueUpcoming, error: upErr } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("status", "upcoming")
+        .lte("scheduled_date", todayUtc)
+        .order("day_number", { ascending: true });
+
+      if (upErr) throw new Error(upErr.message);
+
+      const activated: string[] = [];
+      if (dueUpcoming && dueUpcoming.length > 0) {
+        const launchDay = dueUpcoming[0].day_number;
+        for (const u of dueUpcoming.filter((m) => m.day_number === launchDay)) {
+          await supabase
+            .from("matches")
+            .update({ status: "active", scheduled_date: todayUtc })
+            .eq("id", u.id);
+          activated.push(u.id);
+        }
+        globalForStore.__conquerLastKnownGood = undefined;
+        globalForStore.__conquerLastKnownGoodAt = 0;
+        globalForStore.__conquerLiveScores = new Map();
+      }
+
+      return {
+        conquered_matches: [],
+        activated_matches: activated,
+        auto_paired_matches: [],
+        snapshot_day: 0,
+      };
+    }
+
     // Strictly < todayUtc ensures idempotency: Day 1 (scheduled_date = yesterday) settles at
     // 00:00 UTC today, Day 2 activates with scheduled_date = todayUtc, and any duplicate cron
     // trigger later today becomes a safe no-op instead of prematurely ending Day 2.
-    const { data: activeMatches, error: activeErr } = await supabase
-      .from("matches")
-      .select("*")
-      .eq("status", "active")
-      .lt("scheduled_date", todayUtc);
+    const activeMatches = allActive.filter((m) => m.scheduled_date < todayUtc);
 
-    if (activeErr) throw new Error(activeErr.message);
-
-    if (!activeMatches || activeMatches.length === 0) {
+    if (activeMatches.length === 0) {
       return {
         conquered_matches: [],
         activated_matches: [],

@@ -447,10 +447,10 @@ export function buildInitialTournamentState(): {
     },
   ];
 
-  // Day 1 is active immediately today; Days 2..14 are scheduled daily at 00:00 UTC starting tomorrow
+  // Phase 1 Pre-Launch: Day 1 kicks off tomorrow at 00:00 UTC, Days 2..14 follow daily
   const matches: Match[] = [];
   for (const plan of PHASE_1_SCHEDULE) {
-    const scheduledDate = getUtcDateString(plan.day - 1);
+    const scheduledDate = getUtcDateString(plan.day);
     plan.matches.forEach(([countryA, countryB], idx) => {
       matches.push({
         id: `p1-day${plan.day}-${countryA.toLowerCase()}-${countryB.toLowerCase()}`,
@@ -459,7 +459,7 @@ export function buildInitialTournamentState(): {
         country_b: countryB,
         is_featured: idx === 0,
         scheduled_date: scheduledDate,
-        status: plan.day === 1 ? "active" : "upcoming",
+        status: "upcoming",
         votes_a: 0,
         votes_b: 0,
         winner: null,
