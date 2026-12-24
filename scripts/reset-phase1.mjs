@@ -79,7 +79,7 @@ async function main() {
     .insert(dailyHistory);
   if (insertHistoryErr) throw new Error(insertHistoryErr.message);
 
-  // Clear old demo vote keys in Upstash Redis if configured
+  // Clear ALL test match votes, IP budgets, and test presence counters in Upstash Redis
   if (
     process.env.UPSTASH_REDIS_REST_URL &&
     process.env.UPSTASH_REDIS_REST_TOKEN
@@ -88,14 +88,20 @@ async function main() {
       url: process.env.UPSTASH_REDIS_REST_URL,
       token: process.env.UPSTASH_REDIS_REST_TOKEN,
     });
-    const oldDemoKeys = [
-      "match:day14-in-pk",
-      "match:day14-br-ar",
-      "match:day14-gb-fr",
-      "match:day14-gr-tr",
-    ];
-    await redis.del(...oldDemoKeys);
-    console.log("🧹 Cleared old demo match vote keys from Upstash Redis.");
+    const allKeys = await redis.keys("*");
+    const keysToDelete = allKeys.filter(
+      (k) =>
+        k.startsWith("match:") ||
+        k.startsWith("budget:") ||
+        k.startsWith("presence:")
+    );
+    if (keysToDelete.length > 0) {
+      await redis.del(...keysToDelete);
+    }
+    await redis.set("presence:total_visitors", 0);
+    console.log(
+      `🧹 Cleared ${keysToDelete.length} test keys from Upstash Redis (votes, budgets, presence).`
+    );
   }
 
   console.log("\n🎉 Live database is now reset to Phase 1 — Day 1 Launch!");

@@ -7,7 +7,9 @@ export async function verifyTurnstileToken(
   token: string | undefined,
   remoteIp?: string
 ): Promise<TurnstileVerificationResult> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const secret = (process.env.TURNSTILE_SECRET_KEY ?? "")
+    .trim()
+    .replace(/^["'\s]+|["'\s]+$/g, "");
 
   // Allow local development / demo mode when Turnstile is not configured
   if (!secret) {

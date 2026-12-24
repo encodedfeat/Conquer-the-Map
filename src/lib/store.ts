@@ -619,6 +619,16 @@ export async function castVotes(params: {
     };
     cache.set(match.id, updatedScores);
 
+    // Update cached snapshot in place so 60s server cache immediately reflects new scores
+    const cachedSnapshot = globalForStore.__conquerLastKnownGood;
+    if (cachedSnapshot) {
+      const cachedMatch = cachedSnapshot.matches.find((m) => m.id === match.id);
+      if (cachedMatch) {
+        cachedMatch.votes_a = updatedScores.votes_a;
+        cachedMatch.votes_b = updatedScores.votes_b;
+      }
+    }
+
     // Await Supabase vote sync so Vercel serverless never terminates before it finishes
     const supabase = getSupabaseAdmin();
     if (supabase) {
@@ -654,7 +664,7 @@ export async function castVotes(params: {
     };
   }
 
-  // In-memory demo mode budget + score update
+  // Fallback when Redis is not configured: still persist to Supabase if configured!
   const state = getDemoState();
   const now = Date.now();
   const existing = state.budgets.get(budgetKey);
@@ -674,6 +684,39 @@ export async function castVotes(params: {
     used: newUsed,
     expiresAt: now + BUDGET_TTL_SECONDS * 1000,
   });
+
+  const supabaseFallback = getSupabaseAdmin();
+  if (supabaseFallback) {
+    const newVotesA = match.votes_a + acceptedA;
+    const newVotesB = match.votes_b + acceptedB;
+    const cache = getLiveScoresCache();
+    cache.set(match.id, { votes_a: newVotesA, votes_b: newVotesB });
+    const cachedSnapshot = globalForStore.__conquerLastKnownGood;
+    if (cachedSnapshot) {
+      const cachedMatch = cachedSnapshot.matches.find((m) => m.id === match.id);
+      if (cachedMatch) {
+        cachedMatch.votes_a = newVotesA;
+        cachedMatch.votes_b = newVotesB;
+      }
+    }
+    await supabaseFallback
+      .from("matches")
+      .update({ votes_a: newVotesA, votes_b: newVotesB })
+      .eq("id", match.id);
+
+    return {
+      match_id: match.id,
+      voted_country:
+        acceptedA >= acceptedB ? match.country_a : match.country_b,
+      accepted_votes: totalAccepted,
+      accepted_a: acceptedA,
+      accepted_b: acceptedB,
+      votes_a: newVotesA,
+      votes_b: newVotesB,
+      used_budget: newUsed,
+      remaining_budget: Math.max(0, MAX_VOTES_PER_IP - newUsed),
+    };
+  }
 
   const demoMatch = state.matches.find((m) => m.id === match.id)!;
   demoMatch.votes_a += acceptedA;
@@ -837,7 +880,7 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
       for (const u of toActivate) {
         await supabase
           .from("matches")
-          .update({ status: "active", scheduled_date: tomorrowUtc })
+          .update({ status: "active", scheduled_date: todayUtc })
           .eq("id", u.id);
         activated.push(u.id);
       }
@@ -860,7 +903,7 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
           country_a: a.id,
           country_b: b.id,
           is_featured: i === 0,
-          scheduled_date: tomorrowUtc,
+          scheduled_date: todayUtc,
           status: "active",
           votes_a: 0,
           votes_b: 0,
@@ -869,9 +912,10 @@ export async function runMidnightConquestRollover(): Promise<RolloverResult> {
       }
     }
 
-    // Invalidate in-memory cache so the next request reflects the new day immediately
+    // Invalidate in-memory caches so the next request reflects the new day immediately
     globalForStore.__conquerLastKnownGood = undefined;
     globalForStore.__conquerLastKnownGoodAt = 0;
+    globalForStore.__conquerLiveScores = new Map();
 
     return {
       conquered_matches: conqueredMatches,

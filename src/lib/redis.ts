@@ -3,7 +3,7 @@ import { Redis } from "@upstash/redis";
 let cachedRedis: Redis | null = null;
 
 function cleanEnv(value: string | undefined): string {
-  return (value ?? "").trim().replace(/^["']|["']$/g, "");
+  return (value ?? "").trim().replace(/^["'\s]+|["'\s]+$/g, "");
 }
 
 function isValidHttpUrl(value: string): boolean {

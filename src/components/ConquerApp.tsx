@@ -105,12 +105,22 @@ export default function ConquerApp({
     }
   }, []);
 
-  // Poll lightweight live vote totals every 10s (CDN-cached s-maxage=5 on server)
+  // Poll lightweight live vote totals immediately on mount, on tab refocus, and every 6s
   useEffect(() => {
+    void refreshLiveScores();
     const timer = setInterval(() => {
       void refreshLiveScores();
-    }, 10_000);
-    return () => clearInterval(timer);
+    }, 6_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshLiveScores();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refreshLiveScores]);
 
   // Live 1s countdown timer in header for today's schedule rollover (00:00 UTC)
