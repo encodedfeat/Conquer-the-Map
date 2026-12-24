@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Clock, Copy, RefreshCw } from "lucide-react";
+import { Check, Clock, Copy } from "lucide-react";
 import type { MatchWithCountries, VoteResponse } from "@/types";
 import CountryFlag from "@/components/CountryFlag";
 import TurnstileInvisible, {
@@ -62,14 +62,13 @@ export default function FeaturedClashCard({
     formatCountdown(nextRolloverUtc)
   );
   const [usedBudget, setUsedBudget] = useState(0);
-  const [pendingTaps, setPendingTaps] = useState(0);
-  const [lockedSide, setLockedSide] = useState<"A" | "B" | null>(null);
+  const [pendingA, setPendingA] = useState(0);
+  const [pendingB, setPendingB] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastSubmitted, setLastSubmitted] = useState<{
-    taps: number;
-    countryFlag: string;
-    countryName: string;
+    tapsA: number;
+    tapsB: number;
   } | null>(null);
   const [copied, setCopied] = useState(false);
   const [particles, setParticles] = useState<FloatingParticle[]>([]);
@@ -81,8 +80,8 @@ export default function FeaturedClashCard({
   });
 
   useEffect(() => {
-    setPendingTaps(0);
-    setLockedSide(null);
+    setPendingA(0);
+    setPendingB(0);
     setErrorMsg(null);
     setLastSubmitted(null);
     setCopied(false);
@@ -112,21 +111,17 @@ export default function FeaturedClashCard({
   }, [nextRolloverUtc]);
 
   const remainingBudget = Math.max(0, MAX_BUDGET - usedBudget);
+  const totalPending = pendingA + pendingB;
   const totalVotes = match.votes_a + match.votes_b;
   const pctA =
     totalVotes > 0 ? Number(((match.votes_a / totalVotes) * 100).toFixed(1)) : 50;
   const pctB = totalVotes > 0 ? Number((100 - pctA).toFixed(1)) : 50;
 
   const submitVotes = useCallback(
-    async (countToSend: number, sideToSend: "A" | "B") => {
-      if (submitting || countToSend <= 0) return;
+    async (countA: number, countB: number) => {
+      if (submitting || countA + countB <= 0) return;
       setSubmitting(true);
       setErrorMsg(null);
-
-      const votedCountry =
-        sideToSend === "A" ? match.country_a : match.country_b;
-      const votedInfo =
-        sideToSend === "A" ? match.country_a_info : match.country_b_info;
 
       try {
         const token = await turnstileRef.current.getToken();
@@ -135,8 +130,8 @@ export default function FeaturedClashCard({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             match_id: match.id,
-            voted_country: votedCountry,
-            vote_count: countToSend,
+            votes_a: countA,
+            votes_b: countB,
             turnstile_token: token,
           }),
         });
@@ -146,11 +141,12 @@ export default function FeaturedClashCard({
         if (!res.ok) {
           if (res.status === 429) {
             setUsedBudget(MAX_BUDGET);
-            setPendingTaps(0);
+            setPendingA(0);
+            setPendingB(0);
             try {
               window.localStorage.setItem(
                 getStorageKey(match.id),
-                JSON.stringify({ used: MAX_BUDGET, lastSide: sideToSend })
+                JSON.stringify({ used: MAX_BUDGET })
               );
             } catch {
               // ignore
@@ -161,18 +157,17 @@ export default function FeaturedClashCard({
         }
 
         setUsedBudget(data.used_budget);
-        setPendingTaps(0);
-        setLockedSide(null);
+        setPendingA(0);
+        setPendingB(0);
         setLastSubmitted({
-          taps: data.accepted_votes,
-          countryFlag: votedInfo.flag_emoji,
-          countryName: votedInfo.name,
+          tapsA: data.accepted_a,
+          tapsB: data.accepted_b,
         });
 
         try {
           window.localStorage.setItem(
             getStorageKey(match.id),
-            JSON.stringify({ used: data.used_budget, lastSide: sideToSend })
+            JSON.stringify({ used: data.used_budget })
           );
         } catch {
           // ignore
@@ -186,42 +181,42 @@ export default function FeaturedClashCard({
         autoSubmitGuardRef.current = false;
       }
     },
-    [
-      match.country_a,
-      match.country_a_info,
-      match.country_b,
-      match.country_b_info,
-      match.id,
-      onVotesCommitted,
-      submitting,
-    ]
+    [match.id, onVotesCommitted, submitting]
   );
 
+  // Auto-submit in a single request when user hits their remaining budget (100/100)
   useEffect(() => {
     if (
       remainingBudget > 0 &&
-      pendingTaps >= remainingBudget &&
-      lockedSide &&
+      totalPending >= remainingBudget &&
       !submitting &&
       !autoSubmitGuardRef.current
     ) {
       autoSubmitGuardRef.current = true;
-      void submitVotes(pendingTaps, lockedSide);
+      void submitVotes(pendingA, pendingB);
     }
-  }, [pendingTaps, remainingBudget, lockedSide, submitting, submitVotes]);
+  }, [
+    pendingA,
+    pendingB,
+    totalPending,
+    remainingBudget,
+    submitting,
+    submitVotes,
+  ]);
 
   const handleTap = (
     side: "A" | "B",
     e: React.MouseEvent<HTMLButtonElement>
   ) => {
     if (submitting || remainingBudget <= 0) return;
-    if (lockedSide && lockedSide !== side) return;
-    if (pendingTaps >= remainingBudget) return;
-
-    if (!lockedSide) setLockedSide(side);
+    if (totalPending >= remainingBudget) return;
 
     setErrorMsg(null);
-    setPendingTaps((prev) => Math.min(remainingBudget, prev + 1));
+    if (side === "A") {
+      setPendingA((prev) => prev + 1);
+    } else {
+      setPendingB((prev) => prev + 1);
+    }
 
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       try {
@@ -248,26 +243,27 @@ export default function FeaturedClashCard({
     }, 680);
   };
 
-  const handleSwitchSide = () => {
-    if (submitting) return;
-    setLockedSide(null);
-    setPendingTaps(0);
-    setErrorMsg(null);
-  };
-
   const copyBattleReport = async () => {
     const siteUrl =
       process.env.NEXT_PUBLIC_SITE_URL ||
       (typeof window !== "undefined" ? window.location.origin : "");
     const bar = buildProgressBlocks(pctA);
-    const droppedCount = lastSubmitted?.taps ?? usedBudget;
-    const droppedFlag =
-      lastSubmitted?.countryFlag ?? match.country_a_info.flag_emoji;
+    const aTaps = lastSubmitted?.tapsA ?? 0;
+    const bTaps = lastSubmitted?.tapsB ?? 0;
+
+    let tapLine = `I dropped ${usedBudget} taps in today's war!`;
+    if (aTaps > 0 && bTaps > 0) {
+      tapLine = `I dropped ${aTaps} taps for ${match.country_a_info.flag_emoji} & ${bTaps} taps for ${match.country_b_info.flag_emoji}!`;
+    } else if (aTaps > 0) {
+      tapLine = `I dropped ${aTaps} taps for ${match.country_a_info.flag_emoji}!`;
+    } else if (bTaps > 0) {
+      tapLine = `I dropped ${bTaps} taps for ${match.country_b_info.flag_emoji}!`;
+    }
 
     const report = [
       `⚔️ CONQUER THE MAP — Day ${dayNumber}`,
       `${match.country_a_info.flag_emoji} ${match.country_a_info.name.toUpperCase()} [${bar}] ${pctA.toFixed(1)}% vs ${match.country_b_info.flag_emoji} ${match.country_b_info.name.toUpperCase()} ${pctB.toFixed(1)}%`,
-      `I dropped ${droppedCount} taps for ${droppedFlag}! Join the war ➔ ${siteUrl}`,
+      `${tapLine} Join the war ➔ ${siteUrl}`,
     ].join("\n");
 
     try {
@@ -279,14 +275,25 @@ export default function FeaturedClashCard({
     }
   };
 
-  const displayTapProgress = usedBudget + pendingTaps;
+  const displayTapProgress = usedBudget + totalPending;
   const progressPercent = Math.min(100, (displayTapProgress / MAX_BUDGET) * 100);
-  const selectedCountryName =
-    lockedSide === "A"
-      ? match.country_a_info.name
-      : lockedSide === "B"
-      ? match.country_b_info.name
-      : null;
+
+  let submitButtonLabel = "Tap Either Country Above to Vote";
+  if (submitting) {
+    submitButtonLabel = "Submitting...";
+  } else if (remainingBudget <= 0) {
+    submitButtonLabel = "All 100 Votes Deployed";
+  } else if (pendingA > 0 && pendingB > 0) {
+    submitButtonLabel = `Submit ${totalPending} Votes (${pendingA} ${match.country_a_info.name} • ${pendingB} ${match.country_b_info.name})`;
+  } else if (pendingA > 0) {
+    submitButtonLabel = `Submit ${pendingA} ${
+      pendingA === 1 ? "Vote" : "Votes"
+    } for ${match.country_a_info.name}`;
+  } else if (pendingB > 0) {
+    submitButtonLabel = `Submit ${pendingB} ${
+      pendingB === 1 ? "Vote" : "Votes"
+    } for ${match.country_b_info.name}`;
+  }
 
   return (
     <section className="glass-card relative flex h-full flex-col justify-between gap-4 overflow-hidden rounded-2xl p-4 sm:p-5">
@@ -301,25 +308,13 @@ export default function FeaturedClashCard({
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
-          {lockedSide && pendingTaps > 0 && (
-            <button
-              type="button"
-              onClick={handleSwitchSide}
-              className="inline-flex items-center gap-1 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-[#D61F69] transition hover:bg-pink-100"
-            >
-              <RefreshCw className="h-3 w-3" />
-              Switch
-            </button>
-          )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-[#D61F69]">
-            <Clock className="h-3 w-3" />
-            {countdown}
-          </span>
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-[#D61F69]">
+          <Clock className="h-3 w-3" />
+          {countdown}
+        </span>
       </div>
 
-      {/* Unified Tap Arena (Matchup + Rapid Tapper Combined) */}
+      {/* Unified Tap Arena (Tap either country freely up to 100 total taps) */}
       <div className="relative grid flex-1 grid-cols-2 gap-3">
         {/* Floating Center VS Badge */}
         <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#FF4D8D] bg-white text-xs font-black text-[#FF2E7E] shadow-lg">
@@ -330,13 +325,9 @@ export default function FeaturedClashCard({
         <button
           type="button"
           onClick={(e) => handleTap("A", e)}
-          disabled={
-            submitting ||
-            remainingBudget <= 0 ||
-            (lockedSide !== null && lockedSide !== "A")
-          }
+          disabled={submitting || remainingBudget <= 0}
           className={`group relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-white px-3 py-6 shadow-md transition-all active:scale-[0.98] ${
-            lockedSide === "A"
+            pendingA > 0
               ? "bg-[#E62E73] ring-2 ring-white/60"
               : "bg-[#FF4D8D] hover:bg-[#FF3B82]"
           } disabled:cursor-not-allowed disabled:opacity-50`}
@@ -356,14 +347,12 @@ export default function FeaturedClashCard({
           </span>
           <span
             className={`mt-3 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wide uppercase transition ${
-              lockedSide === "A" && pendingTaps > 0
+              pendingA > 0
                 ? "bg-white text-[#D61F69]"
                 : "bg-black/25 text-white group-hover:bg-black/35"
             }`}
           >
-            {lockedSide === "A" && pendingTaps > 0
-              ? `+${pendingTaps} Queued`
-              : "Tap +1"}
+            {pendingA > 0 ? `+${pendingA} Queued` : "Tap +1"}
           </span>
 
           {particles
@@ -383,13 +372,9 @@ export default function FeaturedClashCard({
         <button
           type="button"
           onClick={(e) => handleTap("B", e)}
-          disabled={
-            submitting ||
-            remainingBudget <= 0 ||
-            (lockedSide !== null && lockedSide !== "B")
-          }
+          disabled={submitting || remainingBudget <= 0}
           className={`group relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-white px-3 py-6 shadow-md transition-all active:scale-[0.98] ${
-            lockedSide === "B"
+            pendingB > 0
               ? "bg-[#E62E73] ring-2 ring-white/60"
               : "bg-[#FF4D8D] hover:bg-[#FF3B82]"
           } disabled:cursor-not-allowed disabled:opacity-50`}
@@ -409,14 +394,12 @@ export default function FeaturedClashCard({
           </span>
           <span
             className={`mt-3 rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wide uppercase transition ${
-              lockedSide === "B" && pendingTaps > 0
+              pendingB > 0
                 ? "bg-white text-[#D61F69]"
                 : "bg-black/25 text-white group-hover:bg-black/35"
             }`}
           >
-            {lockedSide === "B" && pendingTaps > 0
-              ? `+${pendingTaps} Queued`
-              : "Tap +1"}
+            {pendingB > 0 ? `+${pendingB} Queued` : "Tap +1"}
           </span>
 
           {particles
@@ -459,7 +442,7 @@ export default function FeaturedClashCard({
             </button>
           ) : (
             <span className="text-[11px] font-medium text-[#7A4D62]">
-              Max 100 per IP • No login
+              Split freely across both sides • Max 100
             </span>
           )}
         </div>
@@ -474,22 +457,14 @@ export default function FeaturedClashCard({
         <button
           type="button"
           onClick={() => {
-            if (lockedSide && pendingTaps > 0) {
-              void submitVotes(pendingTaps, lockedSide);
+            if (totalPending > 0) {
+              void submitVotes(pendingA, pendingB);
             }
           }}
-          disabled={submitting || pendingTaps <= 0 || !lockedSide}
+          disabled={submitting || totalPending <= 0}
           className="btn-pink-gradient w-full rounded-xl px-5 py-3 text-sm font-extrabold tracking-wide text-white uppercase transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {submitting
-            ? "Submitting..."
-            : remainingBudget <= 0
-            ? "All 100 Votes Deployed"
-            : pendingTaps > 0
-            ? `Submit ${pendingTaps} ${pendingTaps === 1 ? "Vote" : "Votes"}${
-                selectedCountryName ? ` for ${selectedCountryName}` : ""
-              }`
-            : "Tap a Country Above to Vote"}
+          {submitButtonLabel}
         </button>
 
         {errorMsg && (

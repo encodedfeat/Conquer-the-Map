@@ -30,9 +30,18 @@ interface DemoState {
   budgets: Map<string, { used: number; expiresAt: number }>;
 }
 
-// Persist demo state across Next.js hot reloads in development
+interface LoadedSnapshot {
+  countries: Country[];
+  matches: Match[];
+  dailyHistory: DailyHistory[];
+  currentDay: number;
+  mode: "production" | "demo";
+}
+
+// Persist demo state & last-known-good production cache across hot reloads
 const globalForStore = globalThis as unknown as {
   __conquerDemoState?: DemoState;
+  __conquerLastKnownGood?: LoadedSnapshot;
 };
 
 function getDemoState(): DemoState {
@@ -122,39 +131,29 @@ async function fetchLiveRedisScores(
     return { votes_a: match.votes_a, votes_b: match.votes_b };
   }
 
-  const hash = await redis.hgetall<Record<string, string | number>>(
-    `match:${match.id}`
-  );
-  if (!hash) {
+  try {
+    const hash = await redis.hgetall<Record<string, string | number>>(
+      `match:${match.id}`
+    );
+    if (!hash) {
+      return { votes_a: match.votes_a, votes_b: match.votes_b };
+    }
+
+    const redisA = Number(hash[match.country_a] ?? 0);
+    const redisB = Number(hash[match.country_b] ?? 0);
+    return {
+      votes_a: match.votes_a + (Number.isFinite(redisA) ? redisA : 0),
+      votes_b: match.votes_b + (Number.isFinite(redisB) ? redisB : 0),
+    };
+  } catch (err) {
+    console.warn("[Redis] Live score fetch failed, using base scores:", err);
     return { votes_a: match.votes_a, votes_b: match.votes_b };
   }
-
-  const redisA = Number(hash[match.country_a] ?? 0);
-  const redisB = Number(hash[match.country_b] ?? 0);
-  return {
-    votes_a: match.votes_a + (Number.isFinite(redisA) ? redisA : 0),
-    votes_b: match.votes_b + (Number.isFinite(redisB) ? redisB : 0),
-  };
 }
 
-async function loadCountriesAndMatches(): Promise<{
-  countries: Country[];
-  matches: Match[];
-  dailyHistory: DailyHistory[];
-  currentDay: number;
-  mode: "production" | "demo";
-}> {
+async function querySupabaseOnce() {
   const supabase = getSupabaseAdmin();
-  if (!supabase) {
-    const state = getDemoState();
-    return {
-      countries: state.countries,
-      matches: state.matches,
-      dailyHistory: state.dailyHistory,
-      currentDay: state.currentDay,
-      mode: "demo",
-    };
-  }
+  if (!supabase) return null;
 
   const [countriesRes, matchesRes, historyRes] = await Promise.all([
     supabase.from("countries").select("*"),
@@ -205,14 +204,62 @@ async function loadCountriesAndMatches(): Promise<{
   }));
 
   const maxDay =
-    matches.reduce((acc, m) => Math.max(acc, m.day_number), 1) || 1;
+    matches.find((m) => m.status === "active")?.day_number ??
+    (matches.reduce((acc, m) => Math.max(acc, m.day_number), 1) || 1);
 
   return {
     countries,
     matches,
     dailyHistory,
     currentDay: maxDay,
-    mode: "production",
+    mode: "production" as const,
+  };
+}
+
+async function loadCountriesAndMatches(): Promise<LoadedSnapshot> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    const state = getDemoState();
+    return {
+      countries: state.countries,
+      matches: state.matches,
+      dailyHistory: state.dailyHistory,
+      currentDay: state.currentDay,
+      mode: "demo",
+    };
+  }
+
+  // Try Supabase with 1 fast retry for transient Windows/network fetch blips
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const snapshot = await querySupabaseOnce();
+      if (snapshot) {
+        globalForStore.__conquerLastKnownGood = snapshot;
+        return snapshot;
+      }
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 250));
+        continue;
+      }
+      console.warn(
+        "[Supabase] Transient fetch failed; serving fallback snapshot:",
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
+
+  if (globalForStore.__conquerLastKnownGood) {
+    return globalForStore.__conquerLastKnownGood;
+  }
+
+  const state = getDemoState();
+  return {
+    countries: state.countries,
+    matches: state.matches,
+    dailyHistory: state.dailyHistory,
+    currentDay: state.currentDay,
+    mode: "demo",
   };
 }
 
@@ -351,18 +398,12 @@ export class VoteError extends Error {
 
 export async function castVotes(params: {
   matchId: string;
-  votedCountry: string;
-  voteCount: number;
+  votesA?: number;
+  votesB?: number;
+  votedCountry?: string;
+  voteCount?: number;
   ipHash: string;
 }): Promise<VoteResponse> {
-  const clampedVotes = Math.max(
-    1,
-    Math.min(MAX_VOTES_PER_IP, Math.floor(Number(params.voteCount)))
-  );
-  if (!Number.isFinite(clampedVotes) || clampedVotes < 1) {
-    throw new VoteError("Invalid vote_count.", 400);
-  }
-
   const { matches } = await loadCountriesAndMatches();
   const match = matches.find((m) => m.id === params.matchId);
   if (!match) {
@@ -372,12 +413,30 @@ export async function castVotes(params: {
     throw new VoteError("This battle is no longer active.", 400);
   }
 
-  const votedCountry = params.votedCountry.toUpperCase();
-  if (votedCountry !== match.country_a && votedCountry !== match.country_b) {
-    throw new VoteError(
-      "Voted country is not a participant in this match.",
-      400
+  let reqA = Math.max(0, Math.min(MAX_VOTES_PER_IP, Math.floor(Number(params.votesA ?? 0))));
+  let reqB = Math.max(0, Math.min(MAX_VOTES_PER_IP, Math.floor(Number(params.votesB ?? 0))));
+
+  // Backward-compatible single-side payload support
+  if (reqA === 0 && reqB === 0 && params.votedCountry && params.voteCount !== undefined) {
+    const clamped = Math.max(
+      1,
+      Math.min(MAX_VOTES_PER_IP, Math.floor(Number(params.voteCount)))
     );
+    const voted = params.votedCountry.toUpperCase();
+    if (voted === match.country_a) {
+      reqA = clamped;
+    } else if (voted === match.country_b) {
+      reqB = clamped;
+    } else {
+      throw new VoteError(
+        "Voted country is not a participant in this match.",
+        400
+      );
+    }
+  }
+
+  if (!Number.isFinite(reqA) || !Number.isFinite(reqB) || reqA + reqB < 1) {
+    throw new VoteError("Must submit at least 1 vote.", 400);
   }
 
   const budgetKey = `budget:${match.id}:${params.ipHash}`;
@@ -387,28 +446,40 @@ export async function castVotes(params: {
   if (redis && isRedisConfigured()) {
     const usedRaw = await redis.get<number | string>(budgetKey);
     const used = Number(usedRaw ?? 0);
-    const allowed = Math.min(clampedVotes, MAX_VOTES_PER_IP - used);
+    const remaining = Math.max(0, MAX_VOTES_PER_IP - used);
 
-    if (allowed <= 0) {
+    if (remaining <= 0) {
       throw new VoteError(
         "You have used all 100 votes for this match!",
         429
       );
     }
 
+    const acceptedA = Math.min(reqA, remaining);
+    const acceptedB = Math.min(reqB, remaining - acceptedA);
+    const totalAccepted = acceptedA + acceptedB;
+
     const pipeline = redis.pipeline();
-    pipeline.incrby(budgetKey, allowed);
+    pipeline.incrby(budgetKey, totalAccepted);
     pipeline.expire(budgetKey, BUDGET_TTL_SECONDS);
-    pipeline.hincrby(matchKey, votedCountry, allowed);
+    if (acceptedA > 0) {
+      pipeline.hincrby(matchKey, match.country_a, acceptedA);
+    }
+    if (acceptedB > 0) {
+      pipeline.hincrby(matchKey, match.country_b, acceptedB);
+    }
     await pipeline.exec();
 
     const updatedScores = await fetchLiveRedisScores(match);
-    const newUsed = used + allowed;
+    const newUsed = used + totalAccepted;
 
     return {
       match_id: match.id,
-      voted_country: votedCountry,
-      accepted_votes: allowed,
+      voted_country:
+        acceptedA >= acceptedB ? match.country_a : match.country_b,
+      accepted_votes: totalAccepted,
+      accepted_a: acceptedA,
+      accepted_b: acceptedB,
       votes_a: updatedScores.votes_a,
       votes_b: updatedScores.votes_b,
       used_budget: newUsed,
@@ -421,29 +492,33 @@ export async function castVotes(params: {
   const now = Date.now();
   const existing = state.budgets.get(budgetKey);
   const used = existing && existing.expiresAt > now ? existing.used : 0;
-  const allowed = Math.min(clampedVotes, MAX_VOTES_PER_IP - used);
+  const remaining = Math.max(0, MAX_VOTES_PER_IP - used);
 
-  if (allowed <= 0) {
+  if (remaining <= 0) {
     throw new VoteError("You have used all 100 votes for this match!", 429);
   }
 
-  const newUsed = used + allowed;
+  const acceptedA = Math.min(reqA, remaining);
+  const acceptedB = Math.min(reqB, remaining - acceptedA);
+  const totalAccepted = acceptedA + acceptedB;
+  const newUsed = used + totalAccepted;
+
   state.budgets.set(budgetKey, {
     used: newUsed,
     expiresAt: now + BUDGET_TTL_SECONDS * 1000,
   });
 
   const demoMatch = state.matches.find((m) => m.id === match.id)!;
-  if (votedCountry === demoMatch.country_a) {
-    demoMatch.votes_a += allowed;
-  } else {
-    demoMatch.votes_b += allowed;
-  }
+  demoMatch.votes_a += acceptedA;
+  demoMatch.votes_b += acceptedB;
 
   return {
     match_id: demoMatch.id,
-    voted_country: votedCountry,
-    accepted_votes: allowed,
+    voted_country:
+      acceptedA >= acceptedB ? demoMatch.country_a : demoMatch.country_b,
+    accepted_votes: totalAccepted,
+    accepted_a: acceptedA,
+    accepted_b: acceptedB,
     votes_a: demoMatch.votes_a,
     votes_b: demoMatch.votes_b,
     used_budget: newUsed,

@@ -94,15 +94,19 @@ export interface MapResponse {
 
 export interface VoteRequest {
   match_id: string;
-  voted_country: string;
-  vote_count: number;
+  votes_a?: number;
+  votes_b?: number;
+  voted_country?: string;
+  vote_count?: number;
   turnstile_token?: string;
 }
 
 export interface VoteResponse {
   match_id: string;
-  voted_country: string;
+  voted_country?: string;
   accepted_votes: number;
+  accepted_a: number;
+  accepted_b: number;
   votes_a: number;
   votes_b: number;
   remaining_budget: number;

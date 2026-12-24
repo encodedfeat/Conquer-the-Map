@@ -10,9 +10,17 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Partial<VoteRequest>;
 
-    if (!body.match_id || !body.voted_country || body.vote_count === undefined) {
+    const hasSplitVotes =
+      body.votes_a !== undefined || body.votes_b !== undefined;
+    const hasLegacyVote =
+      body.voted_country !== undefined && body.vote_count !== undefined;
+
+    if (!body.match_id || (!hasSplitVotes && !hasLegacyVote)) {
       return NextResponse.json(
-        { error: "Missing required fields: match_id, voted_country, vote_count." },
+        {
+          error:
+            "Missing required fields: match_id and votes_a/votes_b (or voted_country & vote_count).",
+        },
         { status: 400 }
       );
     }
@@ -35,8 +43,13 @@ export async function POST(req: NextRequest) {
     const ipHash = hashIp(clientIp);
     const result = await castVotes({
       matchId: String(body.match_id),
-      votedCountry: String(body.voted_country),
-      voteCount: Number(body.vote_count),
+      votesA: body.votes_a !== undefined ? Number(body.votes_a) : undefined,
+      votesB: body.votes_b !== undefined ? Number(body.votes_b) : undefined,
+      votedCountry: body.voted_country
+        ? String(body.voted_country)
+        : undefined,
+      voteCount:
+        body.vote_count !== undefined ? Number(body.vote_count) : undefined,
       ipHash,
     });
 
