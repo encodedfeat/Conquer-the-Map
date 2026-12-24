@@ -413,6 +413,10 @@ export async function getMatchesPayload(): Promise<MatchesResponse> {
     recent_ended,
     past_ended,
     mode,
+    storage: {
+      supabase: isSupabaseConfigured(),
+      redis: isRedisConfigured(),
+    },
   };
 }
 
@@ -615,22 +619,23 @@ export async function castVotes(params: {
     };
     cache.set(match.id, updatedScores);
 
-    // Sync latest totals into Supabase in the background so votes are durable
-    // in Postgres too (visible in Supabase Table Editor & resilient to Redis blips)
+    // Await Supabase vote sync so Vercel serverless never terminates before it finishes
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      void supabase
-        .from("matches")
-        .update({
-          votes_a: updatedScores.votes_a,
-          votes_b: updatedScores.votes_b,
-        })
-        .eq("id", match.id)
-        .then(({ error }) => {
-          if (error) {
-            console.warn("[Supabase] Background vote sync error:", error.message);
-          }
-        });
+      try {
+        const { error } = await supabase
+          .from("matches")
+          .update({
+            votes_a: updatedScores.votes_a,
+            votes_b: updatedScores.votes_b,
+          })
+          .eq("id", match.id);
+        if (error) {
+          console.warn("[Supabase] Vote sync error:", error.message);
+        }
+      } catch (err) {
+        console.warn("[Supabase] Vote sync failed:", err);
+      }
     }
 
     const newUsed = used + totalAccepted;

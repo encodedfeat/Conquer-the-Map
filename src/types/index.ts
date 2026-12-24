@@ -53,6 +53,10 @@ export interface MatchesResponse {
   recent_ended: MatchWithCountries[];
   past_ended: MatchWithCountries[];
   mode: "production" | "demo";
+  storage?: {
+    supabase: boolean;
+    redis: boolean;
+  };
 }
 
 export interface MapCountryOwnership {
