@@ -85,7 +85,23 @@ export default function ConquerApp({
       ]);
       if (mRes.ok) {
         const mJson = (await mRes.json()) as MatchesResponse;
-        setMatchesData(mJson);
+        // Keep active match vote counts monotonic so a stale CDN/transient poll
+        // never visually rolls back freshly submitted votes to 0.
+        setMatchesData((prev) => {
+          const prevById = new Map(prev.active.map((m) => [m.id, m]));
+          return {
+            ...mJson,
+            active: mJson.active.map((m) => {
+              const old = prevById.get(m.id);
+              if (!old) return m;
+              return {
+                ...m,
+                votes_a: Math.max(old.votes_a, m.votes_a),
+                votes_b: Math.max(old.votes_b, m.votes_b),
+              };
+            }),
+          };
+        });
       }
       if (mapRes.ok) {
         const mapJson = (await mapRes.json()) as MapResponse;
@@ -146,7 +162,11 @@ export default function ConquerApp({
             unique_visitors: number;
             total_visitors: number;
           };
-          setPresence(data);
+          setPresence((prev) => ({
+            online: Math.max(1, data.online),
+            unique_visitors: Math.max(prev.unique_visitors, data.unique_visitors),
+            total_visitors: Math.max(prev.total_visitors, data.total_visitors),
+          }));
         }
       } catch {
         // ignore transient network errors

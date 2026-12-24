@@ -39,6 +39,7 @@ export default function TurnstileInvisible({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
+  const resettingRef = useRef(false);
   const pendingResolveRef = useRef<((token: string | undefined) => void) | null>(
     null
   );
@@ -56,6 +57,18 @@ export default function TurnstileInvisible({
     let cancelled = false;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+    const triggerReset = () => {
+      if (!window.turnstile || !widgetIdRef.current || resettingRef.current) {
+        return;
+      }
+      resettingRef.current = true;
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {
+        resettingRef.current = false;
+      }
+    };
+
     const mountWidget = () => {
       if (
         cancelled ||
@@ -66,45 +79,32 @@ export default function TurnstileInvisible({
         return;
       }
 
-      // Managed widget in render + interaction-only mode:
-      // Verifies silently while the user taps so the token is ready on submit,
-      // and only renders visibly if Cloudflare requires an interactive check.
+      resettingRef.current = true;
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         appearance: "interaction-only",
         theme: "light",
         execution: "render",
         callback: (token: string) => {
-          tokenRef.current = token;
+          resettingRef.current = false;
           if (pendingResolveRef.current) {
             const resolve = pendingResolveRef.current;
             pendingResolveRef.current = null;
             tokenRef.current = null;
             resolve(token);
-            // Prepare a fresh token for any subsequent submit
-            setTimeout(() => {
-              if (window.turnstile && widgetIdRef.current) {
-                try {
-                  window.turnstile.reset(widgetIdRef.current);
-                } catch {
-                  // ignore
-                }
-              }
-            }, 300);
+            triggerReset();
+          } else {
+            tokenRef.current = token;
           }
         },
         "expired-callback": () => {
+          resettingRef.current = false;
           tokenRef.current = null;
-          if (window.turnstile && widgetIdRef.current) {
-            try {
-              window.turnstile.reset(widgetIdRef.current);
-            } catch {
-              // ignore
-            }
-          }
+          triggerReset();
         },
         "error-callback": (code?: string) => {
           console.warn("[Turnstile] Verification error:", code);
+          resettingRef.current = false;
           tokenRef.current = null;
           if (pendingResolveRef.current) {
             const resolve = pendingResolveRef.current;
@@ -140,39 +140,29 @@ export default function TurnstileInvisible({
     controllerRef.current = {
       getToken: () =>
         new Promise((resolve) => {
-          // Fast path: token already verified while user was tapping!
           if (tokenRef.current) {
             const readyToken = tokenRef.current;
             tokenRef.current = null;
             resolve(readyToken);
-            if (window.turnstile && widgetIdRef.current) {
-              setTimeout(() => {
-                if (window.turnstile && widgetIdRef.current) {
-                  try {
-                    window.turnstile.reset(widgetIdRef.current);
-                  } catch {
-                    // ignore
-                  }
-                }
-              }, 300);
-            }
+            triggerReset();
             return;
           }
 
           if (!window.turnstile || !widgetIdRef.current) {
             mountWidget();
+          } else if (!resettingRef.current) {
+            triggerReset();
           }
 
           pendingResolveRef.current = resolve;
 
-          // Timeout failsafe (12s to allow interactive Managed challenge if shown)
           setTimeout(() => {
             if (pendingResolveRef.current) {
               const r = pendingResolveRef.current;
               pendingResolveRef.current = null;
               r(undefined);
             }
-          }, 12_000);
+          }, 8_000);
         }),
     };
 
@@ -181,6 +171,7 @@ export default function TurnstileInvisible({
       if (pollTimer) clearInterval(pollTimer);
       tokenRef.current = null;
       pendingResolveRef.current = null;
+      resettingRef.current = false;
       if (window.turnstile && widgetIdRef.current) {
         try {
           window.turnstile.remove(widgetIdRef.current);

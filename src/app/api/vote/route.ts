@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractClientIp, hashIp } from "@/lib/ip";
-import { castVotes, VoteError } from "@/lib/store";
+import { castVotes, hasVerifiedIpForMatch, VoteError } from "@/lib/store";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import type { VoteRequest } from "@/types";
 
@@ -26,23 +26,29 @@ export async function POST(req: NextRequest) {
     }
 
     const clientIp = extractClientIp(req);
+    const ipHash = hashIp(clientIp);
+    const matchId = String(body.match_id);
 
-    // 1. Verify Cloudflare Turnstile token (if configured)
-    const turnstile = await verifyTurnstileToken(
-      body.turnstile_token,
-      clientIp
-    );
-    if (!turnstile.success) {
-      return NextResponse.json(
-        { error: turnstile.error || "Bot verification failed." },
-        { status: 403 }
+    // 1. Verify Cloudflare Turnstile token on first submission for this IP + match.
+    // If this IP already passed Turnstile for this match and is submitting a follow-up
+    // partial batch within their 100-vote budget, allow it if a new token isn't ready yet.
+    const alreadyVerified = await hasVerifiedIpForMatch(matchId, ipHash);
+    if (!alreadyVerified || body.turnstile_token) {
+      const turnstile = await verifyTurnstileToken(
+        body.turnstile_token,
+        clientIp
       );
+      if (!turnstile.success && !alreadyVerified) {
+        return NextResponse.json(
+          { error: turnstile.error || "Bot verification failed." },
+          { status: 403 }
+        );
+      }
     }
 
-    // 2. Hash client IP and enforce 100-vote per-match IP cap in Redis / store
-    const ipHash = hashIp(clientIp);
+    // 2. Enforce 100-vote per-match IP cap in Redis / store
     const result = await castVotes({
-      matchId: String(body.match_id),
+      matchId,
       votesA: body.votes_a !== undefined ? Number(body.votes_a) : undefined,
       votesB: body.votes_b !== undefined ? Number(body.votes_b) : undefined,
       votedCountry: body.voted_country

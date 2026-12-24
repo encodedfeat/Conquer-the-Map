@@ -396,6 +396,25 @@ export class VoteError extends Error {
   }
 }
 
+export async function hasVerifiedIpForMatch(
+  matchId: string,
+  ipHash: string
+): Promise<boolean> {
+  const budgetKey = `budget:${matchId}:${ipHash}`;
+  const redis = getRedis();
+  if (redis && isRedisConfigured()) {
+    try {
+      const used = Number((await redis.get<number | string>(budgetKey)) ?? 0);
+      return used > 0;
+    } catch {
+      return false;
+    }
+  }
+  const state = getDemoState();
+  const existing = state.budgets.get(budgetKey);
+  return Boolean(existing && existing.expiresAt > Date.now() && existing.used > 0);
+}
+
 export async function castVotes(params: {
   matchId: string;
   votesA?: number;
