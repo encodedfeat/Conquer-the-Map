@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { IS_PAUSED } from "@/lib/maintenance";
 import { runMidnightConquestRollover } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,9 @@ function isAuthorized(req: NextRequest): boolean {
 }
 
 async function handleConquer(req: NextRequest) {
+  if (IS_PAUSED) {
+    return NextResponse.json({ ok: true, paused: true }, { status: 200 });
+  }
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

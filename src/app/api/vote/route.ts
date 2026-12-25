@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractClientIp, hashIp } from "@/lib/ip";
+import { IS_PAUSED } from "@/lib/maintenance";
 import { castVotes, hasVerifiedIpForMatch, VoteError } from "@/lib/store";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import type { VoteRequest } from "@/types";
@@ -7,6 +8,12 @@ import type { VoteRequest } from "@/types";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  if (IS_PAUSED) {
+    return NextResponse.json(
+      { paused: true, error: "Tournament is temporarily paused." },
+      { status: 503 }
+    );
+  }
   try {
     const body = (await req.json()) as Partial<VoteRequest>;
 

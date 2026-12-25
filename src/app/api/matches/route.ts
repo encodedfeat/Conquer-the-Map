@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { IS_PAUSED } from "@/lib/maintenance";
 import { getLiveActiveScores, getMatchesPayload } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  if (IS_PAUSED) {
+    return NextResponse.json({ paused: true }, { status: 503 });
+  }
   try {
     // Lightweight mode (?live=1): returns only active match vote totals (~200 bytes)
     if (req.nextUrl.searchParams.get("live") === "1") {

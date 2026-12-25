@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { IS_PAUSED } from "@/lib/maintenance";
 import { getMapPayload } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (IS_PAUSED) {
+    return NextResponse.json({ paused: true }, { status: 503 });
+  }
   try {
     const payload = await getMapPayload();
     return NextResponse.json(payload, {

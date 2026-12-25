@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractClientIp, hashIp } from "@/lib/ip";
+import { IS_PAUSED } from "@/lib/maintenance";
 import { getRedis, isRedisConfigured } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +121,9 @@ async function trackAndCount(
 }
 
 export async function POST(req: NextRequest) {
+  if (IS_PAUSED) {
+    return NextResponse.json({ paused: true }, { status: 200 });
+  }
   try {
     const ipHash = hashIp(extractClientIp(req));
     let sessionId = ipHash;
@@ -157,6 +161,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  if (IS_PAUSED) {
+    return NextResponse.json({ paused: true }, { status: 200 });
+  }
   try {
     const ipHash = hashIp(extractClientIp(req));
     const counts = await trackAndCount(ipHash, ipHash, false);
